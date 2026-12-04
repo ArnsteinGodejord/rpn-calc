@@ -605,7 +605,7 @@ function convertUnit(unit) {
     return;
   }
   const item = state.stack[0];
-  const target = convertTarget(unit);
+  const target = convertTarget(unit, { mode: state.mode, dim: item.dim });
   if (!target || !compatible(item.dim, target)) {
     state.message = unitRejectMessage(target || unit);
     return;
