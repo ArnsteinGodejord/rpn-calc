@@ -348,7 +348,7 @@ function visibleMenus() {
 }
 
 function vibrate() {
-  if (navigator.vibrate) navigator.vibrate(25);
+  if (navigator.vibrate) navigator.vibrate(1);
 }
 
 function press(act) {
