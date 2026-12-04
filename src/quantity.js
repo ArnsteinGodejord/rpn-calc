@@ -241,15 +241,13 @@ export function hasTrailingUnit(text) {
   return END_UNIT.test(String(text).trim());
 }
 
-export function convertTarget(token, options = {}) {
-  if (token === "'") return "ftin";
+export function convertTarget(token) {
+  if (token === "'" || token === "ftin" || token === "ft-in") return "ftin";
   if (token === '"') return "in";
   const name = canonicalUnit(token);
   if (name === "'") return "ftin";
   if (name === '"') return "in";
-  if (!name || !UNITS[name]) return null;
-  if (name === "ft" && options.mode === "fraction" && isLength1(options.dim)) return "ftin";
-  return name;
+  return name && UNITS[name] ? name : null;
 }
 
 export function compatible(quantityDim, unitName) {

@@ -77,10 +77,10 @@ const converted = length("5' 2 3/16\"");
 assert.equal(formatQuantity({ ...converted, unit: "m" }), "1.5795625 m");
 assert.equal(formatQuantity({ ...converted, unit: "mm" }), "1579.5625 mm");
 assert.equal(formatQuantity({ ...converted, unit: "ft" }), "5.18229167 ft");
-assert.equal(convertTarget("ft", { mode: "fraction", dim: L(1) }), "ftin");
-assert.equal(convertTarget("ft", { mode: "decimal", dim: L(1) }), "ft");
-assert.equal(convertTarget("ft", { mode: "fraction", dim: L(2) }), "ft");
-assert.equal(formatQuantity({ ...converted, unit: convertTarget("ft", { mode: "fraction", dim: L(1) }) }, { denom: 16, mode: "fraction" }), "5' 2 3/16\"");
+assert.equal(convertTarget("ft"), "ft");
+assert.equal(convertTarget("ftin"), "ftin");
+assert.equal(formatQuantity({ ...converted, unit: "ftin" }, { denom: 16, mode: "fraction" }), "5' 2 3/16\"");
+assert.equal(formatQuantity({ ...converted, unit: "ftin" }, { denom: 16, mode: "decimal" }), "5' 2.1875\"");
 assert.equal(formatQuantity({ ...converted, unit: "in" }, { denom: 16, mode: "fraction" }), "62 3/16 in");
 assert.equal(formatQuantity({ ...converted, unit: "in" }, { denom: 16, mode: "decimal" }), "62.1875 in");
 

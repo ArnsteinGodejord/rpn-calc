@@ -22,9 +22,9 @@ function menu(keys) {
 
 const MENUS = [
   menu([
+    { label: "ft-in", act: "unit:ftin" },
     { label: "ft", act: "unit:ft" },
     { label: "in", act: "unit:in" },
-    { label: "'", act: "foot" },
     { label: '"', act: "inch" },
     { label: "m", act: "unit:m" },
     { label: "mm", act: "unit:mm" },
@@ -585,6 +585,10 @@ function insertUnit(unit) {
     convertUnit(unit);
     return;
   }
+  if (unit === "ftin") {
+    state.message = "Enter the length, then ft-in";
+    return;
+  }
   if (!/\d/.test(state.entry)) {
     state.message = "Enter a number first";
     return;
@@ -605,7 +609,7 @@ function convertUnit(unit) {
     return;
   }
   const item = state.stack[0];
-  const target = convertTarget(unit, { mode: state.mode, dim: item.dim });
+  const target = convertTarget(unit);
   if (!target || !compatible(item.dim, target)) {
     state.message = unitRejectMessage(target || unit);
     return;
