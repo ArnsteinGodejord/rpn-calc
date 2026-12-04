@@ -215,7 +215,10 @@ function render() {
     </div>
   `;
   root.querySelectorAll("[data-act]").forEach((button) => {
-    button.addEventListener("click", () => press(button.dataset.act));
+    button.addEventListener("click", () => {
+      vibrate();
+      press(button.dataset.act);
+    });
   });
   const stack = root.querySelector(".stack");
   if (stack) stack.scrollTop = stack.scrollHeight;
@@ -342,6 +345,10 @@ function visibleMenus() {
   const first = state.menuPage % MENUS.length;
   const second = (first + 1) % MENUS.length;
   return [MENUS[first], MENUS[second]];
+}
+
+function vibrate() {
+  if (navigator.vibrate) navigator.vibrate(15);
 }
 
 function press(act) {
