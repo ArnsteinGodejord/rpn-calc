@@ -1,0 +1,8 @@
+{
+  "name": "rpn-calc",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/quantity.test.js"
+  }
+}

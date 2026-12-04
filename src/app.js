@@ -1,0 +1,703 @@
+import {
+  DENOMINATIONS,
+  DISPLAY_UNITS,
+  add,
+  compatible,
+  convertTarget,
+  div,
+  formatQuantity,
+  hasTrailingUnit,
+  mul,
+  parseInput,
+  stripTrailingUnit,
+  sub,
+  unitRejectMessage,
+} from "./quantity.js";
+
+function menu(keys) {
+  const row = keys.slice();
+  while (row.length < 6) row.push({ label: "", act: "noop" });
+  return row;
+}
+
+const MENUS = [
+  menu([
+    { label: "ft", act: "unit:ft" },
+    { label: "in", act: "unit:in" },
+    { label: "'", act: "foot" },
+    { label: '"', act: "inch" },
+    { label: "m", act: "unit:m" },
+    { label: "mm", act: "unit:mm" },
+  ]),
+  menu([
+    { label: "/", act: "slash" },
+    { label: "SPC", act: "space" },
+    { label: "SWAP", act: "swap" },
+    { label: "CLR", act: "clear" },
+    { label: "FRAC", act: "display:fraction" },
+    { label: "DEC", act: "display:decimal" },
+  ]),
+  menu([
+    { label: "1/4", act: "denom:4" },
+    { label: "1/8", act: "denom:8" },
+    { label: "1/16", act: "denom:16" },
+    { label: "1/32", act: "denom:32" },
+    { label: "1/64", act: "denom:64" },
+    { label: "1/128", act: "denom:128" },
+  ]),
+  menu([
+    { label: "lbf", act: "unit:lbf" },
+    { label: "kip", act: "unit:kip" },
+    { label: "N", act: "unit:N" },
+    { label: "kN", act: "unit:kN" },
+  ]),
+  menu([
+    { label: "psi", act: "unit:psi" },
+    { label: "ksi", act: "unit:ksi" },
+    { label: "psf", act: "unit:psf" },
+    { label: "ksf", act: "unit:ksf" },
+    { label: "Pa", act: "unit:Pa" },
+    { label: "kPa", act: "unit:kPa" },
+  ]),
+  menu([{ label: "MPa", act: "unit:MPa" }]),
+  menu([
+    { label: "lb/ft", act: "unit:lb/ft" },
+    { label: "kip/ft", act: "unit:kip/ft" },
+    { label: "N/m", act: "unit:N/m" },
+    { label: "kN/m", act: "unit:kN/m" },
+    { label: "kN/ft", act: "unit:kN/ft" },
+  ]),
+  menu([
+    { label: "lb", act: "unit:lb" },
+    { label: "g", act: "unit:g" },
+    { label: "kg", act: "unit:kg" },
+    { label: "t", act: "unit:t" },
+  ]),
+  menu([
+    { label: "lb/ft3", act: "unit:lb/ft^3" },
+    { label: "kg/m3", act: "unit:kg/m^3" },
+    { label: "g/cm3", act: "unit:g/cm^3" },
+  ]),
+];
+
+const PAD = [
+  [
+    { act: "dead", label: "HIST" },
+    { act: "dead", label: "EVAL" },
+    { act: "foot", label: "'" },
+    { act: "dead", label: "SYMB" },
+    { act: "del", label: "DEL", orange: "CLEAR" },
+  ],
+  [
+    { act: "dead", label: "yˣ" },
+    { act: "dead", label: "√x" },
+    { act: "dead", label: "SIN" },
+    { act: "dead", label: "COS" },
+    { act: "dead", label: "TAN" },
+  ],
+  [
+    { act: "eex", label: "EEX" },
+    { act: "chs", label: "+/−" },
+    { act: "dead", label: "X" },
+    { act: "dead", label: "1/x" },
+    { act: "div", label: "÷" },
+  ],
+  [
+    { act: "dead", label: "α", light: true },
+    { act: "digit:7", label: "7" },
+    { act: "digit:8", label: "8" },
+    { act: "digit:9", label: "9" },
+    { act: "mul", label: "×" },
+  ],
+  [
+    { act: "shift-left", label: "LS", light: true },
+    { act: "digit:4", label: "4" },
+    { act: "digit:5", label: "5" },
+    { act: "digit:6", label: "6" },
+    { act: "sub", label: "−" },
+  ],
+  [
+    { act: "shift-right", label: "RS", orangeKey: true },
+    { act: "digit:1", label: "1" },
+    { act: "digit:2", label: "2" },
+    { act: "digit:3", label: "3" },
+    { act: "add", label: "+" },
+  ],
+  [
+    { act: "cancel", label: "ON" },
+    { act: "digit:0", label: "0" },
+    { act: "digit:.", label: "." },
+    { act: "space", label: "SPC" },
+    { act: "enter", label: "ENTER" },
+  ],
+];
+
+const state = {
+  stack: [],
+  entry: "",
+  cursor: 0,
+  editing: false,
+  shift: null,
+  denom: 16,
+  mode: "fraction",
+  unit: "ftin",
+  system: "us",
+  menuPage: 0,
+  message: "",
+  choose: null,
+};
+
+const root = document.querySelector("#app");
+
+loadSettings();
+render();
+window.addEventListener("keydown", onKeyDown);
+
+function loadSettings() {
+  try {
+    const denom = Number(localStorage.getItem("rpn.denom"));
+    const mode = localStorage.getItem("rpn.mode");
+    const unit = localStorage.getItem("rpn.unit");
+    const system = localStorage.getItem("rpn.system");
+    if (DENOMINATIONS.includes(denom)) state.denom = denom;
+    if (mode === "fraction" || mode === "decimal") state.mode = mode;
+    if (DISPLAY_UNITS.includes(unit)) state.unit = unit;
+    if (system === "iso" || system === "us") state.system = system;
+  } catch {
+    /* private mode */
+  }
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem("rpn.denom", String(state.denom));
+    localStorage.setItem("rpn.mode", state.mode);
+    localStorage.setItem("rpn.unit", state.unit);
+    localStorage.setItem("rpn.system", state.system);
+  } catch {
+    /* private mode */
+  }
+}
+
+function render() {
+  const shiftClass = state.shift === "right" ? "shift-right" : state.shift === "left" ? "shift-left" : "";
+  root.innerHTML = `
+    <div class="device ${shiftClass}">
+      <div class="bezel">
+        <div class="lcd">
+          <div class="header">
+            <span class="brand">RPN <button data-act="toggle-system" aria-label="Unit system"><b>${state.system === "us" ? "US" : "ISO"}</b></button></span>
+            <span class="shift-flag">${state.shift === "left" ? "LS" : state.shift === "right" ? "RS" : ""}</span>
+            <button class="status" data-act="mode" aria-label="Settings"><b>${state.mode === "decimal" ? "DEC" : "FRAC"}</b> 1/${state.denom} ${unitLabel(state.unit)}</button>
+          </div>
+          ${state.choose ? renderChoose() : renderStack()}
+          <div class="message">${escapeHtml(state.message)}</div>
+          ${state.choose ? "" : `<div class="command">${renderCommand()}</div>`}
+        </div>
+      </div>
+      <div class="menus">${renderMenus()}</div>
+      <div class="nav">
+        ${navKey("dead", "APPS")}
+        ${navKey("mode", "MODE")}
+        ${navKey("dead", "TOOL")}
+        ${navKey("up", "▲", "up")}
+        ${navKey("dead", "VAR")}
+        ${navKey("prev", "PREV")}
+        ${navKey("next", "NXT")}
+        ${navKey("left", "◀")}
+        ${navKey("down", "▼")}
+        ${navKey("right", "▶")}
+      </div>
+      <div class="pad">
+        ${PAD.map((row) => row.map(renderPadKey).join("")).join("")}
+      </div>
+    </div>
+  `;
+  root.querySelectorAll("[data-act]").forEach((button) => {
+    button.addEventListener("click", () => press(button.dataset.act));
+  });
+  const stack = root.querySelector(".stack");
+  if (stack) stack.scrollTop = stack.scrollHeight;
+}
+
+function renderStack() {
+  const levels = state.stack.length ? state.stack : [null];
+  const rows = [];
+  for (let level = levels.length; level >= 1; level -= 1) {
+    const item = levels[level - 1];
+    const text = item
+      ? formatQuantity(item, { denom: state.denom, mode: state.mode, unit: state.unit, system: state.system })
+      : "";
+    rows.push(
+      `<div class="level"><span class="n">${level}:</span><span class="v">${escapeHtml(text)}</span></div>`,
+    );
+  }
+  return `<div class="stack">${rows.join("")}</div>`;
+}
+
+function renderCommand() {
+  if (!state.editing) return "";
+  const before = escapeHtml(state.entry.slice(0, state.cursor));
+  const after = escapeHtml(state.entry.slice(state.cursor));
+  return `${before}<span class="caret"></span>${after}`;
+}
+
+function renderMenuKey(item) {
+  const selected =
+    item.act === `denom:${state.denom}` ||
+    item.act === `display:${state.mode}` ||
+    item.act === `system:${state.system}`
+      ? " menu-on"
+      : "";
+  return `<button class="key menu-key${selected}" data-act="${item.act}" aria-label="${escapeHtml(item.label)}"><span class="main">${escapeHtml(item.label)}</span></button>`;
+}
+
+function renderMenus() {
+  return visibleMenus()
+    .map((menu) => `<div class="menu-row">${menu.map(renderMenuKey).join("")}</div>`)
+    .join("");
+}
+
+function renderChoose() {
+  const displayButtons = ["fraction", "decimal"]
+    .map((mode) => {
+      const on = state.choose.mode === mode ? "on" : "";
+      const label = mode === "fraction" ? "Fraction" : "Decimal";
+      return `<button class="${on}" data-act="choose-mode:${mode}">${label}</button>`;
+    })
+    .join("");
+  const denomButtons = DENOMINATIONS.map((denom) => {
+    const on = state.choose.denom === denom ? "on" : "";
+    return `<button class="${on}" data-act="choose-denom:${denom}">1/${denom}</button>`;
+  }).join("");
+  const systemButtons = ["iso", "us"]
+    .map((system) => {
+      const on = state.choose.system === system ? "on" : "";
+      return `<button class="${on}" data-act="choose-system:${system}">${system === "us" ? "US" : "ISO"}</button>`;
+    })
+    .join("");
+  const unitButtons = DISPLAY_UNITS.map((unit) => {
+    const on = state.choose.unit === unit ? "on" : "";
+    return `<button class="${on}" data-act="choose-unit:${unit}">${unitLabel(unit)}</button>`;
+  }).join("");
+  return `
+    <div class="choose">
+      <h2>MODES</h2>
+      <div class="group">DISPLAY</div>
+      ${displayButtons}
+      <div class="group">UNIT SYSTEM</div>
+      ${systemButtons}
+      <div class="group">LENGTH UNIT</div>
+      ${unitButtons}
+      <div class="group">SMALLEST FRACTION</div>
+      ${denomButtons}
+    </div>
+  `;
+}
+
+function unitLabel(unit) {
+  return unit === "ftin" ? "ft-in" : unit;
+}
+
+function renderPadKey(key) {
+  const classes = ["key"];
+  if (key.act === "dead") classes.push("dead");
+  if (key.light) classes.push("light-key");
+  if (key.orangeKey) classes.push("orange-key");
+  const orange = key.orange ? `<span class="orange">${key.orange}</span>` : "";
+  return `<button class="${classes.join(" ")}" data-act="${key.act}" aria-label="${escapeHtml(key.label)}">${orange}<span class="main">${escapeHtml(key.label)}</span></button>`;
+}
+
+function navKey(act, label, extra = "") {
+  const dead = act === "dead" ? "dead" : "";
+  return `<button class="key ${dead} ${extra}" data-act="${act}" aria-label="${label}"><span class="main">${label}</span></button>`;
+}
+
+function blankMenu() {
+  return [
+    { label: "", act: "noop" },
+    { label: "", act: "noop" },
+    { label: "", act: "noop" },
+    { label: "", act: "noop" },
+    { label: "", act: "noop" },
+    { label: "", act: "noop" },
+  ];
+}
+
+function visibleMenus() {
+  if (state.choose) {
+    return [
+      [
+        { label: "CANCL", act: "choose-cancel" },
+        { label: "", act: "noop" },
+        { label: "", act: "noop" },
+        { label: "", act: "noop" },
+        { label: "", act: "noop" },
+        { label: "OK", act: "choose-ok" },
+      ],
+      blankMenu(),
+    ];
+  }
+  const first = state.menuPage % MENUS.length;
+  const second = (first + 1) % MENUS.length;
+  return [MENUS[first], MENUS[second]];
+}
+
+function press(act) {
+  if (act !== "shift-left" && act !== "shift-right") {
+    const shift = state.shift;
+    state.shift = null;
+    if (shift === "right" && act === "del") {
+      clearAll();
+      state.message = "";
+      render();
+      return;
+    }
+    if (shift && act !== "dead") {
+      state.message = "No shifted function";
+      render();
+      return;
+    }
+  }
+
+  if (state.choose && !act.startsWith("choose") && act !== "cancel" && act !== "enter") {
+    render();
+    return;
+  }
+
+  state.message = "";
+
+  if (act === "choose-cancel" || (state.choose && act === "cancel")) {
+    state.choose = null;
+    render();
+    return;
+  }
+  if (act === "choose-ok" || (state.choose && act === "enter")) {
+    state.mode = state.choose.mode;
+    state.denom = state.choose.denom;
+    state.unit = state.choose.unit;
+    state.system = state.choose.system;
+    state.choose = null;
+    saveSettings();
+    render();
+    return;
+  }
+  if (act.startsWith("choose-mode:")) {
+    state.choose.mode = act.slice("choose-mode:".length);
+    render();
+    return;
+  }
+  if (act.startsWith("choose-denom:")) {
+    state.choose.denom = Number(act.slice("choose-denom:".length));
+    render();
+    return;
+  }
+  if (act.startsWith("choose-unit:")) {
+    state.choose.unit = act.slice("choose-unit:".length);
+    render();
+    return;
+  }
+  if (act.startsWith("choose-system:")) {
+    state.choose.system = act.slice("choose-system:".length);
+    render();
+    return;
+  }
+  if (state.choose) {
+    render();
+    return;
+  }
+
+  if (act === "shift-left") {
+    state.shift = state.shift === "left" ? null : "left";
+  } else if (act === "shift-right") {
+    state.shift = state.shift === "right" ? null : "right";
+  } else if (act === "dead") {
+    state.message = "Not yet";
+  } else if (act === "noop") {
+    /* blank menu key */
+  } else if (act === "mode") {
+    state.choose = { mode: state.mode, denom: state.denom, unit: state.unit, system: state.system };
+  } else if (act === "next") {
+    state.menuPage = (state.menuPage + 1) % MENUS.length;
+  } else if (act === "prev") {
+    state.menuPage = (state.menuPage - 1 + MENUS.length) % MENUS.length;
+  } else if (act === "cancel") {
+    state.editing = false;
+    state.entry = "";
+    state.cursor = 0;
+  } else if (act === "enter") {
+    enter();
+  } else if (act === "del") {
+    backspace();
+  } else if (act === "drop") {
+    drop();
+  } else if (act === "swap") {
+    swap();
+  } else if (act === "clear") {
+    clearAll();
+  } else if (act === "chs") {
+    changeSign();
+  } else if (act === "add") {
+    operate(add);
+  } else if (act === "sub") {
+    operate(sub);
+  } else if (act === "mul") {
+    operate(mul);
+  } else if (act === "div") {
+    operate(div);
+  } else if (act === "toggle-display") {
+    state.mode = state.mode === "fraction" ? "decimal" : "fraction";
+    saveSettings();
+  } else if (act.startsWith("display:")) {
+    state.mode = act.slice("display:".length);
+    saveSettings();
+  } else if (act === "toggle-system") {
+    state.system = state.system === "us" ? "iso" : "us";
+    saveSettings();
+  } else if (act.startsWith("system:")) {
+    state.system = act.slice("system:".length);
+    saveSettings();
+  } else if (act.startsWith("denom:")) {
+    state.denom = Number(act.slice("denom:".length));
+    state.mode = "fraction";
+    saveSettings();
+  } else if (act === "eex") {
+    enterExponent();
+  } else if (act.startsWith("unit:")) {
+    insertUnit(act.slice("unit:".length));
+  } else if (act === "foot") {
+    insertUnit("'");
+  } else if (act === "inch") {
+    insertUnit('"');
+  } else if (act === "slash") {
+    insert("/");
+  } else if (act === "space") {
+    if (state.editing) insert(" ");
+  } else if (act === "left") {
+    if (state.editing) state.cursor = Math.max(0, state.cursor - 1);
+  } else if (act === "right") {
+    if (state.editing) state.cursor = Math.min(state.entry.length, state.cursor + 1);
+  } else if (act.startsWith("digit:")) {
+    insert(act.slice("digit:".length));
+  }
+
+  render();
+}
+
+function enter() {
+  if (state.editing) {
+    commitEntry();
+    return;
+  }
+  if (!state.stack.length) return;
+  state.stack.unshift({ ...state.stack[0] });
+}
+
+function commitEntry() {
+  const parsed = parseInput(state.entry);
+  if (!parsed.ok) {
+    state.message = parsed.error;
+    return false;
+  }
+  state.stack.unshift({ value: parsed.value, dim: parsed.dim, unit: parsed.unit ?? null });
+  state.entry = "";
+  state.cursor = 0;
+  state.editing = false;
+  return true;
+}
+
+function operate(fn) {
+  if (state.editing && !commitEntry()) return;
+  if (state.stack.length < 2) {
+    state.message = "Too few arguments";
+    return;
+  }
+  const x = state.stack[0];
+  const y = state.stack[1];
+  const result = fn(y, x);
+  if (!result.ok) {
+    state.message = result.error;
+    return;
+  }
+  state.stack.splice(0, 2, { value: result.value, dim: result.dim, unit: result.unit ?? null });
+}
+
+function backspace() {
+  if (state.editing) {
+    if (state.cursor > 0) {
+      state.entry = state.entry.slice(0, state.cursor - 1) + state.entry.slice(state.cursor);
+      state.cursor -= 1;
+    }
+    if (!state.entry) state.editing = false;
+    return;
+  }
+  drop();
+}
+
+function drop() {
+  if (!state.stack.length) {
+    state.message = "Too few arguments";
+    return;
+  }
+  state.stack.shift();
+}
+
+function swap() {
+  if (state.stack.length < 2) {
+    state.message = "Too few arguments";
+    return;
+  }
+  const first = state.stack[0];
+  state.stack[0] = state.stack[1];
+  state.stack[1] = first;
+}
+
+function clearAll() {
+  state.stack = [];
+  state.entry = "";
+  state.cursor = 0;
+  state.editing = false;
+}
+
+function enterExponent() {
+  if (!state.editing || !/\d/.test(state.entry)) {
+    state.message = "Enter a number first";
+    return;
+  }
+  const text = state.entry.trim();
+  if (/[e^][+-]?\d*$/i.test(text)) {
+    state.message = "Power already started";
+    return;
+  }
+  if (hasTrailingUnit(text)) {
+    appendMark("^");
+    return;
+  }
+  if (/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(text)) {
+    appendMark("E");
+    return;
+  }
+  state.message = "EEX follows a number or a unit";
+}
+
+function insertUnit(unit) {
+  if (!state.editing) {
+    convertUnit(unit);
+    return;
+  }
+  if (!/\d/.test(state.entry)) {
+    state.message = "Enter a number first";
+    return;
+  }
+  if (/\^/.test(state.entry) || /e[+-]?$/i.test(state.entry.trim())) {
+    state.message = "Finish the power first";
+    return;
+  }
+  const replaced = stripTrailingUnit(state.entry);
+  const spacer = replaced.length && !/\s$/.test(replaced) && unit !== "'" && unit !== '"' ? " " : "";
+  state.entry = `${replaced}${spacer}${unit}`;
+  state.cursor = state.entry.length;
+}
+
+function convertUnit(unit) {
+  if (!state.stack.length) {
+    state.message = "Nothing on the stack";
+    return;
+  }
+  const item = state.stack[0];
+  const target = convertTarget(unit);
+  if (!target || !compatible(item.dim, target)) {
+    state.message = unitRejectMessage(target || unit);
+    return;
+  }
+  state.stack[0] = { ...item, unit: target };
+}
+
+function appendMark(mark) {
+  state.entry = `${state.entry.trimEnd()}${mark}`;
+  state.cursor = state.entry.length;
+  state.editing = true;
+}
+
+function changeSign() {
+  if (state.editing) {
+    const power = state.entry.match(/^(.*[e^])([+-]?)(\d*)$/i);
+    if (power && state.cursor === state.entry.length) {
+      state.entry = `${power[1]}${power[2] === "-" ? "" : "-"}${power[3]}`;
+      state.cursor = state.entry.length;
+      return;
+    }
+    if (state.entry.startsWith("-")) {
+      state.entry = state.entry.slice(1);
+      state.cursor = Math.max(0, state.cursor - 1);
+    } else {
+      state.entry = `-${state.entry}`;
+      state.cursor += 1;
+    }
+    return;
+  }
+  if (!state.stack.length) {
+    insert("-");
+    return;
+  }
+  state.stack[0] = { ...state.stack[0], value: -state.stack[0].value };
+}
+
+function insert(character) {
+  if (!state.editing) {
+    state.editing = true;
+    state.entry = "";
+    state.cursor = 0;
+  }
+  state.entry = state.entry.slice(0, state.cursor) + character + state.entry.slice(state.cursor);
+  state.cursor += character.length;
+}
+
+function onKeyDown(event) {
+  const key = event.key;
+  if (key === "Enter") {
+    event.preventDefault();
+    press("enter");
+  } else if (key === "Backspace") {
+    event.preventDefault();
+    press("del");
+  } else if (key === "Escape") {
+    press("cancel");
+  } else if (key === "ArrowLeft") {
+    press("left");
+  } else if (key === "ArrowRight") {
+    press("right");
+  } else if (key === "ArrowUp") {
+    press("up");
+  } else if (key === "ArrowDown") {
+    press("down");
+  } else if (/^[0-9.]$/.test(key)) {
+    press(`digit:${key}`);
+  } else if (key === "+") {
+    press("add");
+  } else if (key === "-") {
+    press("sub");
+  } else if (key === "*") {
+    press("mul");
+  } else if (key === "/") {
+    if (state.editing) press("slash");
+    else press("div");
+  } else if (key === "e" || key === "E") {
+    press("eex");
+  } else if (key === "'") {
+    press("foot");
+  } else if (key === '"') {
+    press("inch");
+  } else if (key === " ") {
+    event.preventDefault();
+    press("space");
+  }
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
