@@ -13,6 +13,9 @@ const LINE = { l: 0, m: 1, t: -2 };
 const DENSITY = { l: -3, m: 1, t: 0 };
 const TIME = { l: 0, m: 0, t: 1 };
 const SPEED = { l: 1, m: 0, t: -1 };
+const ACCEL = { l: 1, m: 0, t: -2 };
+const PACE = { l: -1, m: 0, t: 1 };
+const TF_PER_KN = 9.80665;
 const MILE_M = 1609.344;
 const NMI_M = 1852;
 
@@ -34,6 +37,7 @@ const UNITS = {
   MN: spec("MN", FORCE, SCALE_N * 1e6),
   lbf: spec("lbf", FORCE, SCALE_LBF),
   kip: spec("kip", FORCE, SCALE_LBF * 1000),
+  tf: spec("tf", FORCE, SCALE_N * 1000 * TF_PER_KN),
   Pa: spec("Pa", PRESSURE, SCALE_PA),
   kPa: spec("kPa", PRESSURE, SCALE_PA * 1000),
   MPa: spec("MPa", PRESSURE, SCALE_PA * 1e6),
@@ -50,6 +54,8 @@ const UNITS = {
   kg: spec("kg", MASS, 1),
   lb: spec("lb", MASS, KG_PER_LB),
   t: spec("t", MASS, 1000),
+  ton: spec("ton", MASS, KG_PER_LB * 2000),
+  lton: spec("lton", MASS, KG_PER_LB * 2240),
   "kg/m^3": spec("kg/m^3", DENSITY, 1 / IN_PER_M ** 3),
   "lb/ft^3": spec("lb/ft^3", DENSITY, KG_PER_LB / 12 ** 3),
   "g/cm^3": spec("g/cm^3", DENSITY, 1000 / IN_PER_M ** 3),
@@ -79,6 +85,7 @@ const ALIAS = {
   lbf: "lbf",
   kip: "kip",
   kips: "kip",
+  tf: "tf",
   pa: "Pa",
   pascal: "Pa",
   pascals: "Pa",
@@ -111,6 +118,15 @@ const ALIAS = {
   t: "t",
   tonne: "t",
   tonnes: "t",
+  "metric ton": "t",
+  "metric tons": "t",
+  ton: "ton",
+  tons: "ton",
+  "short ton": "ton",
+  "short tons": "ton",
+  lton: "lton",
+  "long ton": "lton",
+  "long tons": "lton",
   "kg/m^3": "kg/m^3",
   "kg/m3": "kg/m^3",
   "lb/ft^3": "lb/ft^3",
@@ -161,6 +177,21 @@ for (const lengthName of ["ft", "in", "mm", "m", "km", "mi", "nmi"]) {
   }
 }
 UNITS.knot = spec("knot", SPEED, UNITS.nmi.scale / 3600);
+UNITS["min/mi"] = spec("min/mi", PACE, 60 / UNITS.mi.scale);
+UNITS["min/km"] = spec("min/km", PACE, 60 / UNITS.km.scale);
+UNITS["ft/s^2"] = spec("ft/s^2", ACCEL, UNITS.ft.scale);
+UNITS["m/s^2"] = spec("m/s^2", ACCEL, UNITS.m.scale);
+UNITS.g0 = spec("g", ACCEL, TF_PER_KN * UNITS.m.scale);
+ALIAS["ft/s^2"] = "ft/s^2";
+ALIAS["ft/s2"] = "ft/s^2";
+ALIAS["m/s^2"] = "m/s^2";
+ALIAS["m/s2"] = "m/s^2";
+ALIAS.g0 = "g0";
+ALIAS.gn = "g0";
+ALIAS["min/mi"] = "min/mi";
+ALIAS["min/mile"] = "min/mi";
+ALIAS["min/miles"] = "min/mi";
+ALIAS["min/km"] = "min/km";
 
 const TOKEN_SOURCE = [
   "kilonewtons?",
@@ -173,7 +204,12 @@ const TOKEN_SOURCE = [
   "metres?",
   "inches",
   "inch",
+  "metric tons?",
+  "short tons?",
+  "long tons?",
+  "lton",
   "tonnes?",
+  "tons?",
   "grams?",
   "feet",
   "foot",
@@ -184,6 +220,10 @@ const TOKEN_SOURCE = [
   "kilometers?",
   "kilometre",
   "kilometer",
+  "min/miles",
+  "min/mile",
+  "min/mi",
+  "min/km",
   "minutes?",
   "minute",
   "seconds?",
@@ -215,12 +255,16 @@ const TOKEN_SOURCE = [
   "mm/min",
   "mm/hr",
   "mm/s",
+  "ft/s\\^2",
+  "ft/s2",
   "ft/min",
   "ft/hr",
   "ft/s",
   "in/min",
   "in/hr",
   "in/s",
+  "m/s\\^2",
+  "m/s2",
   "m/min",
   "m/hr",
   "m/h",
@@ -264,7 +308,10 @@ const TOKEN_SOURCE = [
   "in",
   "lb",
   "n",
+  "g0",
+  "gn",
   "g",
+  "tf",
   "t",
   "m",
   "'",
@@ -320,7 +367,7 @@ export function mul(a, b) {
 export function div(a, b) {
   if (b.value === 0) return fail("Divide by zero");
   const dimension = subDim(a.dim, b.dim);
-  return ok(a.value / b.value, dimension, keptUnit(a, b, dimension) ?? lineLoadUnit(a, b, dimension) ?? speedUnit(a, b, dimension));
+  return ok(a.value / b.value, dimension, keptUnit(a, b, dimension) ?? lineLoadUnit(a, b, dimension) ?? speedUnit(a, b, dimension) ?? accelUnit(a, b, dimension) ?? paceUnit(a, b, dimension));
 }
 
 export function formatQuantity(quantity, options = {}) {
@@ -385,6 +432,8 @@ export function unitRejectMessage(unitName) {
   if (sameDim(spec.dim, DENSITY)) return "Not a density";
   if (sameDim(spec.dim, TIME)) return "Not a time";
   if (sameDim(spec.dim, SPEED)) return "Not a speed";
+  if (sameDim(spec.dim, ACCEL)) return "Not an acceleration";
+  if (sameDim(spec.dim, PACE)) return "Not a pace";
   return "Those units do not match";
 }
 
@@ -410,7 +459,7 @@ function parseSingle(text) {
   if (name === "'") return { value: scaled * 12 ** power, dim: { l: power, m: 0, t: 0 }, unit: "ftin" };
   if (name === '"') return { value: scaled, dim: { l: power, m: 0, t: 0 }, unit: "ftin" };
   const unitSpec = UNITS[name];
-  return { value: scaled * unitSpec.scale ** power, dim: scaleDim(unitSpec.dim, power), unit: unitSpec.label };
+  return { value: scaled * unitSpec.scale ** power, dim: scaleDim(unitSpec.dim, power), unit: name };
 }
 
 function prepare(raw) {
@@ -643,6 +692,8 @@ function defaultLabel(dimension, system) {
   if (sameDim(dimension, DENSITY)) return us ? "lb/ft^3" : "kg/m^3";
   if (sameDim(dimension, TIME)) return "s";
   if (sameDim(dimension, SPEED)) return us ? "ft/s" : "m/s";
+  if (sameDim(dimension, ACCEL)) return us ? "ft/s^2" : "m/s^2";
+  if (sameDim(dimension, PACE)) return us ? "min/mi" : "min/km";
   if (isPureLength(dimension)) return dimension.l === 1 ? "ftin" : us ? "ft" : "m";
   return null;
 }
@@ -687,6 +738,22 @@ function speedUnit(a, b, result) {
   if (length === "nmi" && time === "hr") return "knot";
   const label = `${length}/${time}`;
   return UNITS[label] ? label : null;
+}
+
+function accelUnit(a, b, result) {
+  if (!sameDim(result, ACCEL) || !sameDim(a.dim, SPEED) || !isTime1(b.dim)) return null;
+  if (a.unit === "ft/s" && b.unit === "s") return "ft/s^2";
+  if (a.unit === "m/s" && b.unit === "s") return "m/s^2";
+  return null;
+}
+
+function paceUnit(a, b, result) {
+  if (!sameDim(result, PACE) || !isTime1(a.dim) || !isLength1(b.dim)) return null;
+  const length = b.unit;
+  const time = a.unit;
+  if (time === "min" && length === "mi") return "min/mi";
+  if (time === "min" && length === "km") return "min/km";
+  return null;
 }
 
 function keptUnit(a, b, result) {
@@ -759,7 +826,15 @@ export function reciprocal(quantity) {
   const value = 1 / quantity.value;
   if (!Number.isFinite(value)) return fail("Undefined");
   const dim = scaleDim(quantity.dim, -1);
-  return ok(value, dim, isZeroDim(dim) ? null : quantity.unit ?? null);
+  return ok(value, dim, isZeroDim(dim) ? null : pairedUnit(quantity.unit, dim));
+}
+
+function pairedUnit(unit, dimension) {
+  const pairs = { "mi/hr": "min/mi", "km/hr": "min/km", "min/mi": "mi/hr", "min/km": "km/hr" };
+  const paired = pairs[unit];
+  if (paired && sameDim(UNITS[paired].dim, dimension)) return paired;
+  if (sameDim(dimension, PACE) || sameDim(dimension, SPEED)) return null;
+  return unit ?? null;
 }
 
 export function logarithm(quantity, base) {

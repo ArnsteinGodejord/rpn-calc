@@ -28,41 +28,38 @@ function menu(keys) {
 
 const MENUS = [
   menu([
-    { label: "ft-in", act: "unit:ftin" },
     { label: "ft", act: "unit:ft" },
     { label: "in", act: "unit:in" },
-    { label: "'", act: "foot" },
-    { label: '"', act: "inch" },
     { label: "m", act: "unit:m" },
+    { label: "mm", act: "unit:mm" },
+    { label: "ft-in", act: "unit:ftin" },
+    { label: "'", act: "foot" },
   ]),
   menu([
-    { label: "mm", act: "unit:mm" },
+    { label: '"', act: "inch" },
     { label: "km", act: "unit:km" },
     { label: "mi", act: "unit:mi" },
     { label: "nmi", act: "unit:nmi" },
   ]),
   menu([
-    { label: "/", act: "slash" },
-    { label: "SWAP", act: "swap" },
-    { label: "FRAC", act: "display:fraction" },
-    { label: "DEC", act: "display:decimal" },
-  ]),
-  menu([
     { label: "lbf", act: "unit:lbf" },
     { label: "kip", act: "unit:kip" },
-    { label: "N", act: "unit:N" },
     { label: "kN", act: "unit:kN" },
+    { label: "tf", act: "unit:tf" },
+    { label: "N", act: "unit:N" },
     { label: "MN", act: "unit:MN" },
   ]),
   menu([
     { label: "psi", act: "unit:psi" },
     { label: "ksi", act: "unit:ksi" },
+    { label: "kPa", act: "unit:kPa" },
+    { label: "MPa", act: "unit:MPa" },
+  ]),
+  menu([
     { label: "psf", act: "unit:psf" },
     { label: "ksf", act: "unit:ksf" },
     { label: "Pa", act: "unit:Pa" },
-    { label: "kPa", act: "unit:kPa" },
   ]),
-  menu([{ label: "MPa", act: "unit:MPa" }]),
   menu([
     { label: "lb/ft", act: "unit:lb/ft" },
     { label: "kip/ft", act: "unit:kip/ft" },
@@ -72,9 +69,11 @@ const MENUS = [
   ]),
   menu([
     { label: "lb", act: "unit:lb" },
-    { label: "g", act: "unit:g" },
-    { label: "kg", act: "unit:kg" },
     { label: "t", act: "unit:t" },
+    { label: "ton", act: "unit:ton" },
+    { label: "lton", act: "unit:lton" },
+    { label: "kg", act: "unit:kg" },
+    { label: "g", act: "unit:g" },
   ]),
   menu([
     { label: "lb/ft3", act: "unit:lb/ft^3" },
@@ -89,21 +88,22 @@ const MENUS = [
     { label: ":", act: "colon" },
   ]),
   menu([
+    { label: "mph", act: "unit:mi/hr" },
     { label: "ft/s", act: "unit:ft/s" },
+    { label: "km/h", act: "unit:km/hr" },
+    { label: "m/s", act: "unit:m/s" },
+    { label: "knot", act: "unit:knot" },
+  ]),
+  menu([
     { label: "ft/min", act: "unit:ft/min" },
     { label: "ft/hr", act: "unit:ft/hr" },
     { label: "in/s", act: "unit:in/s" },
     { label: "in/min", act: "unit:in/min" },
     { label: "in/hr", act: "unit:in/hr" },
+    { label: "mi/min", act: "unit:mi/min" },
   ]),
   menu([
     { label: "mi/s", act: "unit:mi/s" },
-    { label: "mi/min", act: "unit:mi/min" },
-    { label: "mi/hr", act: "unit:mi/hr" },
-    { label: "knot", act: "unit:knot" },
-  ]),
-  menu([
-    { label: "m/s", act: "unit:m/s" },
     { label: "m/min", act: "unit:m/min" },
     { label: "m/hr", act: "unit:m/hr" },
     { label: "mm/s", act: "unit:mm/s" },
@@ -115,21 +115,38 @@ const MENUS = [
     { label: "km/min", act: "unit:km/min" },
     { label: "km/hr", act: "unit:km/hr" },
   ]),
+  menu([
+    { label: "ft/s2", act: "unit:ft/s^2" },
+    { label: "m/s2", act: "unit:m/s^2" },
+    { label: "g", act: "unit:g0" },
+  ]),
+  menu([
+    { label: "min/mi", act: "unit:min/mi" },
+    { label: "min/km", act: "unit:min/km" },
+  ]),
+  menu([
+    { label: "/", act: "slash" },
+    { label: "SWAP", act: "swap" },
+    { label: "FRAC", act: "display:fraction" },
+    { label: "DEC", act: "display:decimal" },
+  ]),
 ];
 
 const PICKER = [
   menu([
     { label: "Length", act: "pick:0" },
-    { label: "Force", act: "pick:3" },
-    { label: "Press", act: "pick:4" },
-    { label: "Load", act: "pick:6" },
-    { label: "Mass", act: "pick:7" },
-    { label: "Dens", act: "pick:8" },
+    { label: "Force", act: "pick:2" },
+    { label: "Press", act: "pick:3" },
+    { label: "Load", act: "pick:5" },
+    { label: "Mass", act: "pick:6" },
+    { label: "Dens", act: "pick:7" },
   ]),
   menu([
-    { label: "Time", act: "pick:9" },
-    { label: "Speed", act: "pick:10" },
-    { label: "Tools", act: "pick:2" },
+    { label: "Time", act: "pick:8" },
+    { label: "Speed", act: "pick:9" },
+    { label: "Accel", act: "pick:13" },
+    { label: "Pace", act: "pick:14" },
+    { label: "Tools", act: "pick:15" },
     { label: "More", act: "pick:extra" },
   ]),
 ];
