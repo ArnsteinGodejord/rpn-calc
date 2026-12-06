@@ -166,7 +166,12 @@ assert.equal(raise(parseInput("4 ft"), parseInput("1.5")).ok, false);
 
 assert.equal(formatQuantity(parseInput("2:23:12.56")), "2:23:12.56");
 assert.equal(formatQuantity(parseInput("2:3")), "2:03:00");
+assert.equal(formatQuantity(parseInput("10:")), "10:00:00");
+assert.equal(formatQuantity(parseInput("10:20:")), "10:20:00");
+assert.equal(formatQuantity(parseInput("12 d 10:")), "12 d 10:00:00");
 assert.equal(formatQuantity(parseInput(":2:3")), "0:02:03");
+assert.equal(formatQuantity(parseInput(":4")), "0:04:00");
+assert.equal(formatQuantity(parseInput("12 d :4")), "12 d 0:04:00");
 assert.equal(formatQuantity(parseInput("12 d :2:3")), "12 d 0:02:03");
 assert.equal(formatQuantity(parseInput("12:32")), "12:32:00");
 assert.equal(formatQuantity(parseInput("12 d 3:04")), "12 d 3:04:00");

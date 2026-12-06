@@ -536,22 +536,31 @@ function formatPlain(value) {
 }
 
 function parseClock(text) {
-  const three = text.match(/^(\d+):([0-5]?\d):([0-5]?\d(?:\.\d+)?)$/);
+  const bare = text.endsWith(":") ? text.slice(0, -1) : text;
+  if (text.endsWith(":") && /^\d+$/.test(bare)) return clockSeconds(0, bare, 0, 0);
+  const three = bare.match(/^(\d+):([0-5]?\d):([0-5]?\d(?:\.\d+)?)$/);
   if (three) return clockSeconds(0, three[1], three[2], three[3]);
-  const two = text.match(/^(\d+):([0-5]?\d(?:\.\d+)?)$/);
+  const two = bare.match(/^(\d+):([0-5]?\d(?:\.\d+)?)$/);
   if (two) return clockSeconds(0, two[1], two[2], 0);
-  const minutes = text.match(/^:([0-5]?\d):([0-5]?\d(?:\.\d+)?)$/);
+  const minutes = bare.match(/^:([0-5]?\d):([0-5]?\d(?:\.\d+)?)$/);
   if (minutes) return clockSeconds(0, 0, minutes[1], minutes[2]);
+  const minute = bare.match(/^:([0-5]?\d(?:\.\d+)?)$/);
+  if (minute) return clockSeconds(0, 0, minute[1], 0);
   return null;
 }
 
 function parseDayClock(text) {
-  const three = text.match(/^(\d+(?:\.\d+)?)\s*d(?:ays?)?\s+(\d+):([0-5]?\d):([0-5]?\d(?:\.\d+)?)$/i);
+  const bare = text.endsWith(":") ? text.slice(0, -1) : text;
+  const hours = bare.match(/^(\d+(?:\.\d+)?)\s*d(?:ays?)?\s+(\d+)$/i);
+  if (text.endsWith(":") && hours) return clockSeconds(hours[1], hours[2], 0, 0);
+  const three = bare.match(/^(\d+(?:\.\d+)?)\s*d(?:ays?)?\s+(\d+):([0-5]?\d):([0-5]?\d(?:\.\d+)?)$/i);
   if (three) return clockSeconds(three[1], three[2], three[3], three[4]);
-  const two = text.match(/^(\d+(?:\.\d+)?)\s*d(?:ays?)?\s+(\d+):([0-5]?\d(?:\.\d+)?)$/i);
+  const two = bare.match(/^(\d+(?:\.\d+)?)\s*d(?:ays?)?\s+(\d+):([0-5]?\d(?:\.\d+)?)$/i);
   if (two) return clockSeconds(two[1], two[2], two[3], 0);
-  const minutes = text.match(/^(\d+(?:\.\d+)?)\s*d(?:ays?)?\s*:([0-5]?\d):([0-5]?\d(?:\.\d+)?)$/i);
+  const minutes = bare.match(/^(\d+(?:\.\d+)?)\s*d(?:ays?)?\s*:([0-5]?\d):([0-5]?\d(?:\.\d+)?)$/i);
   if (minutes) return clockSeconds(minutes[1], 0, minutes[2], minutes[3]);
+  const minute = bare.match(/^(\d+(?:\.\d+)?)\s*d(?:ays?)?\s*:([0-5]?\d(?:\.\d+)?)$/i);
+  if (minute) return clockSeconds(minute[1], 0, minute[2], 0);
   return null;
 }
 

@@ -117,6 +117,23 @@ const MENUS = [
   ]),
 ];
 
+const PICKER = [
+  menu([
+    { label: "Length", act: "pick:0" },
+    { label: "Force", act: "pick:3" },
+    { label: "Press", act: "pick:4" },
+    { label: "Load", act: "pick:6" },
+    { label: "Mass", act: "pick:7" },
+    { label: "Dens", act: "pick:8" },
+  ]),
+  menu([
+    { label: "Time", act: "pick:9" },
+    { label: "Speed", act: "pick:10" },
+    { label: "Tools", act: "pick:2" },
+    { label: "More", act: "pick:extra" },
+  ]),
+];
+
 const EXTRA = [
   menu([
     { label: "1/4", act: "denom:4" },
@@ -197,6 +214,8 @@ const state = {
   angle: "deg",
   menuPage: 0,
   extra: false,
+  picker: false,
+  backToPicker: false,
   message: "",
   choose: null,
 };
@@ -407,6 +426,7 @@ function visibleMenus() {
       blankMenu(),
     ];
   }
+  if (state.picker) return PICKER;
   if (state.extra) return EXTRA;
   const first = state.menuPage % MENUS.length;
   const second = (first + 1) % MENUS.length;
@@ -451,7 +471,9 @@ function press(act) {
       return;
     }
     if (shift === "right" && act === "next") {
-      state.extra = !state.extra;
+      state.picker = !state.picker;
+      state.backToPicker = false;
+      state.extra = false;
       state.message = "";
       render();
       return;
@@ -534,11 +556,31 @@ function press(act) {
     /* blank menu key */
   } else if (act === "mode") {
     state.choose = { mode: state.mode, denom: state.denom, unit: state.unit, system: state.system, angle: state.angle };
+  } else if (act.startsWith("pick:")) {
+    const target = act.slice("pick:".length);
+    state.picker = false;
+    state.backToPicker = true;
+    if (target === "extra") state.extra = true;
+    else {
+      state.extra = false;
+      state.menuPage = Number(target);
+    }
   } else if (act === "next") {
-    if (state.extra) state.extra = false;
-    else state.menuPage = (state.menuPage + 1) % MENUS.length;
+    if (state.picker || state.extra) {
+      state.picker = false;
+      state.extra = false;
+      state.backToPicker = false;
+    } else {
+      state.backToPicker = false;
+      state.menuPage = (state.menuPage + 1) % MENUS.length;
+    }
   } else if (act === "prev") {
-    if (state.extra) state.extra = false;
+    if (state.picker) state.picker = false;
+    else if (state.backToPicker) {
+      state.backToPicker = false;
+      state.extra = false;
+      state.picker = true;
+    } else if (state.extra) state.extra = false;
     else state.menuPage = (state.menuPage - 1 + MENUS.length) % MENUS.length;
   } else if (act === "cancel") {
     state.editing = false;
