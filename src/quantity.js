@@ -11,6 +11,10 @@ const FORCE = { l: 1, m: 1, t: -2 };
 const PRESSURE = { l: -1, m: 1, t: -2 };
 const LINE = { l: 0, m: 1, t: -2 };
 const DENSITY = { l: -3, m: 1, t: 0 };
+const TIME = { l: 0, m: 0, t: 1 };
+const SPEED = { l: 1, m: 0, t: -1 };
+const MILE_M = 1609.344;
+const NMI_M = 1852;
 
 const UNITS = {
   ft: spec("ft", LENGTH, 12),
@@ -18,8 +22,16 @@ const UNITS = {
   m: spec("m", LENGTH, IN_PER_M),
   mm: spec("mm", LENGTH, IN_PER_M / 1000),
   ftin: spec("ftin", LENGTH, 1),
+  km: spec("km", LENGTH, IN_PER_M * 1000),
+  mi: spec("mi", LENGTH, IN_PER_M * MILE_M),
+  nmi: spec("nmi", LENGTH, IN_PER_M * NMI_M),
+  s: spec("s", TIME, 1),
+  min: spec("min", TIME, 60),
+  hr: spec("hr", TIME, 3600),
+  d: spec("d", TIME, 86400),
   N: spec("N", FORCE, SCALE_N),
   kN: spec("kN", FORCE, SCALE_N * 1000),
+  MN: spec("MN", FORCE, SCALE_N * 1e6),
   lbf: spec("lbf", FORCE, SCALE_LBF),
   kip: spec("kip", FORCE, SCALE_LBF * 1000),
   Pa: spec("Pa", PRESSURE, SCALE_PA),
@@ -105,7 +117,50 @@ const ALIAS = {
   "lb/ft3": "lb/ft^3",
   "g/cm^3": "g/cm^3",
   "g/cm3": "g/cm^3",
+  km: "km",
+  kilometer: "km",
+  kilometers: "km",
+  kilometre: "km",
+  kilometres: "km",
+  mi: "mi",
+  mile: "mi",
+  miles: "mi",
+  nmi: "nmi",
+  s: "s",
+  sec: "s",
+  second: "s",
+  seconds: "s",
+  min: "min",
+  minute: "min",
+  minutes: "min",
+  hr: "hr",
+  hour: "hr",
+  hours: "hr",
+  d: "d",
+  day: "d",
+  days: "d",
+  mn: "MN",
+  meganewton: "MN",
+  meganewtons: "MN",
+  knot: "knot",
+  knots: "knot",
+  "nmi/hr": "knot",
+  "nmi/h": "knot",
+  "km/h": "km/hr",
+  "m/h": "m/hr",
+  "mi/h": "mi/hr",
+  mph: "mi/hr",
 };
+
+for (const lengthName of ["ft", "in", "mm", "m", "km", "mi", "nmi"]) {
+  for (const [timeName, seconds] of [["s", 1], ["min", 60], ["hr", 3600]]) {
+    if (lengthName === "nmi" && timeName === "hr") continue;
+    const label = `${lengthName}/${timeName}`;
+    UNITS[label] = spec(label, SPEED, UNITS[lengthName].scale / seconds);
+    ALIAS[label] = label;
+  }
+}
+UNITS.knot = spec("knot", SPEED, UNITS.nmi.scale / 3600);
 
 const TOKEN_SOURCE = [
   "kilonewtons?",
@@ -123,6 +178,59 @@ const TOKEN_SOURCE = [
   "feet",
   "foot",
   "kips?",
+  "meganewtons?",
+  "meganewton",
+  "kilometres?",
+  "kilometers?",
+  "kilometre",
+  "kilometer",
+  "minutes?",
+  "minute",
+  "seconds?",
+  "second",
+  "hours?",
+  "hour",
+  "days?",
+  "day",
+  "knots?",
+  "knot",
+  "miles?",
+  "mile",
+  "nmi/min",
+  "nmi/s",
+  "nmi/hr",
+  "nmi/h",
+  "nmi",
+  "km/min",
+  "km/hr",
+  "km/h",
+  "km/s",
+  "km",
+  "mi/min",
+  "mi/hr",
+  "mi/h",
+  "mph",
+  "mi/s",
+  "mi",
+  "mm/min",
+  "mm/hr",
+  "mm/s",
+  "ft/min",
+  "ft/hr",
+  "ft/s",
+  "in/min",
+  "in/hr",
+  "in/s",
+  "m/min",
+  "m/hr",
+  "m/h",
+  "m/s",
+  "min",
+  "sec",
+  "mn",
+  "hr",
+  "d",
+  "s",
   "kg/m\\^3",
   "kg/m3",
   "lb/ft\\^3",
@@ -164,8 +272,8 @@ const TOKEN_SOURCE = [
 ].join("|");
 
 const NUMBER = String.raw`((?:\d+\s+\d+\s*\/\s*\d+)|(?:\d+-\d+\s*\/\s*\d+)|(?:\d+\s*\/\s*\d+)|(?:\d+(?:\.\d+)?)|(?:\.\d+))`;
-const SINGLE = new RegExp(`^${NUMBER}(?:e([+-]?\\d+))?(?:\\s*(${TOKEN_SOURCE})(?:\\^([+-]?\\d+))?)?$`, "i");
-const TRAILING_UNIT = new RegExp(`\\s*(?:${TOKEN_SOURCE})\\s*$`, "i");
+const SINGLE = new RegExp(`^${NUMBER}(?:e([+-]?\\d+))?(?:\\s*(${TOKEN_SOURCE})(?:\\^\\s*([+-]?\\d+)|\\s*([2-9]))?)?$`, "i");
+const TRAILING_UNIT = new RegExp(`\\s*(?:${TOKEN_SOURCE})(?:\\^\\s*[+-]?\\d+|\\s*[2-9])?\\s*$`, "i");
 const END_UNIT = new RegExp(`(?:${TOKEN_SOURCE})$`, "i");
 
 export const DENOMINATIONS = [2, 4, 8, 16, 32, 64, 128];
@@ -177,6 +285,15 @@ export function parseInput(raw) {
 
   const single = parseSingle(prepared.text);
   if (single) return ok(prepared.sign * single.value, single.dim, single.unit);
+
+  const clock = parseClock(prepared.text);
+  if (clock != null) return ok(prepared.sign * clock, TIME, "hms");
+  if (/^\d+(?::\d+){3,}/.test(prepared.text)) return fail("Days use d");
+  const dayClock = parseDayClock(prepared.text);
+  if (dayClock != null) return ok(prepared.sign * dayClock, TIME, "hms");
+
+  const spoken = parseSpokenTime(prepared.text);
+  if (spoken != null) return ok(prepared.sign * spoken, TIME, "hms");
 
   if (prepared.text.includes("^")) return fail("Use one unit before the power");
 
@@ -203,7 +320,7 @@ export function mul(a, b) {
 export function div(a, b) {
   if (b.value === 0) return fail("Divide by zero");
   const dimension = subDim(a.dim, b.dim);
-  return ok(a.value / b.value, dimension, keptUnit(a, b, dimension) ?? lineLoadUnit(a, b, dimension));
+  return ok(a.value / b.value, dimension, keptUnit(a, b, dimension) ?? lineLoadUnit(a, b, dimension) ?? speedUnit(a, b, dimension));
 }
 
 export function formatQuantity(quantity, options = {}) {
@@ -213,6 +330,7 @@ export function formatQuantity(quantity, options = {}) {
   const system = options.system === "us" ? "us" : "iso";
   if (!Number.isFinite(quantity.value)) return "Error";
   if (isZeroDim(quantity.dim)) return formatPlain(quantity.value);
+  if (quantity.unit === "hms" && isTime1(quantity.dim)) return formatClock(quantity.value);
 
   let preferred = quantity.unit;
   if (!preferred || !UNITS[preferred]) preferred = isPureLength(quantity.dim) ? display : defaultLabel(quantity.dim, system);
@@ -265,6 +383,8 @@ export function unitRejectMessage(unitName) {
   if (sameDim(spec.dim, LINE)) return "Not a line load";
   if (sameDim(spec.dim, MASS)) return "Not a mass";
   if (sameDim(spec.dim, DENSITY)) return "Not a density";
+  if (sameDim(spec.dim, TIME)) return "Not a time";
+  if (sameDim(spec.dim, SPEED)) return "Not a speed";
   return "Those units do not match";
 }
 
@@ -284,7 +404,7 @@ function parseSingle(text) {
   const scaled = magnitude * 10 ** (match[2] == null ? 0 : Number(match[2]));
   const token = match[3];
   if (!token) return { value: scaled, dim: { l: 0, m: 0, t: 0 }, unit: null };
-  const power = match[4] == null ? 1 : Number(match[4]);
+  const power = match[4] != null ? Number(match[4]) : match[5] != null ? Number(match[5]) : 1;
   const name = canonicalUnit(token);
   if (!name) return null;
   if (name === "'") return { value: scaled * 12 ** power, dim: { l: power, m: 0, t: 0 }, unit: "ftin" };
@@ -415,6 +535,66 @@ function formatPlain(value) {
   return `${negative ? "\u2212" : ""}${trimNumber(Math.abs(value))}`;
 }
 
+function parseClock(text) {
+  const three = text.match(/^(\d+):([0-5]?\d):([0-5]?\d(?:\.\d+)?)$/);
+  if (three) return clockSeconds(0, three[1], three[2], three[3]);
+  const two = text.match(/^(\d+):([0-5]?\d(?:\.\d+)?)$/);
+  if (two) return clockSeconds(0, two[1], two[2], 0);
+  const minutes = text.match(/^:([0-5]?\d):([0-5]?\d(?:\.\d+)?)$/);
+  if (minutes) return clockSeconds(0, 0, minutes[1], minutes[2]);
+  return null;
+}
+
+function parseDayClock(text) {
+  const three = text.match(/^(\d+(?:\.\d+)?)\s*d(?:ays?)?\s+(\d+):([0-5]?\d):([0-5]?\d(?:\.\d+)?)$/i);
+  if (three) return clockSeconds(three[1], three[2], three[3], three[4]);
+  const two = text.match(/^(\d+(?:\.\d+)?)\s*d(?:ays?)?\s+(\d+):([0-5]?\d(?:\.\d+)?)$/i);
+  if (two) return clockSeconds(two[1], two[2], two[3], 0);
+  const minutes = text.match(/^(\d+(?:\.\d+)?)\s*d(?:ays?)?\s*:([0-5]?\d):([0-5]?\d(?:\.\d+)?)$/i);
+  if (minutes) return clockSeconds(minutes[1], 0, minutes[2], minutes[3]);
+  return null;
+}
+
+function clockSeconds(days, hours, minutes, seconds) {
+  return Number(days) * 86400 + Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
+}
+
+function parseSpokenTime(text) {
+  const part = String.raw`(\d+(?:\.\d+)?)\s*(days?|hours?|hrs?|minutes?|mins?|seconds?|secs?|sec|hr|min|d|h|s)`;
+  if (!new RegExp(`^${part}(?:\\s+${part})+$`, "i").test(text)) return null;
+  let total = 0;
+  for (const match of text.matchAll(new RegExp(part, "gi"))) {
+    const name = match[2].toLowerCase();
+    const scale = name.startsWith("d") ? 86400 : name === "h" || name.startsWith("ho") || name.startsWith("hr") ? 3600 : name.startsWith("m") ? 60 : 1;
+    total += Number(match[1]) * scale;
+  }
+  return total;
+}
+
+function formatClock(seconds) {
+  const negative = seconds < 0;
+  let magnitude = Math.abs(seconds);
+  const days = Math.floor((magnitude + 1e-8) / 86400);
+  magnitude -= days * 86400;
+  const hours = Math.floor((magnitude + 1e-8) / 3600);
+  magnitude -= hours * 3600;
+  const minutes = Math.floor((magnitude + 1e-8) / 60);
+  const secs = magnitude - minutes * 60;
+  const pad = (value) => String(value).padStart(2, "0");
+  const clock = `${hours}:${pad(minutes)}:${formatClockSeconds(secs)}`;
+  const body = days ? `${days} d ${clock}` : clock;
+  return `${negative ? "\u2212" : ""}${body}`;
+}
+
+function formatClockSeconds(seconds) {
+  const rounded = Math.round(seconds * 1e8) / 1e8;
+  const whole = Math.floor(rounded + 1e-9);
+  const fraction = rounded - whole;
+  const head = String(whole).padStart(2, "0");
+  if (fraction < 5e-9) return head;
+  return head + trimNumber(fraction).slice(1);
+}
+
 function formatFallback(quantity) {
   const metres = quantity.value * 0.0254 ** quantity.dim.l;
   const bits = [];
@@ -452,6 +632,8 @@ function defaultLabel(dimension, system) {
   if (sameDim(dimension, LINE)) return us ? "kip/ft" : "kN/m";
   if (sameDim(dimension, MASS)) return us ? "lb" : "kg";
   if (sameDim(dimension, DENSITY)) return us ? "lb/ft^3" : "kg/m^3";
+  if (sameDim(dimension, TIME)) return "s";
+  if (sameDim(dimension, SPEED)) return us ? "ft/s" : "m/s";
   if (isPureLength(dimension)) return dimension.l === 1 ? "ftin" : us ? "ft" : "m";
   return null;
 }
@@ -488,8 +670,19 @@ function lineLoadUnit(a, b, result) {
   return pairs[`${force}|${length}`] ?? null;
 }
 
+function speedUnit(a, b, result) {
+  if (!sameDim(result, SPEED) || !isLength1(a.dim) || !isTime1(b.dim)) return null;
+  const length = a.unit === "ftin" ? "ft" : a.unit;
+  const time = b.unit;
+  if (!length || !time) return null;
+  if (length === "nmi" && time === "hr") return "knot";
+  const label = `${length}/${time}`;
+  return UNITS[label] ? label : null;
+}
+
 function keptUnit(a, b, result) {
   if (isZeroDim(result)) return null;
+  if (sameDim(result, TIME) && sameDim(a.dim, TIME) && sameDim(b.dim, TIME) && a.unit !== b.unit) return "hms";
   if (isZeroDim(a.dim)) return b.unit ?? null;
   if (isZeroDim(b.dim)) return a.unit ?? null;
   if (a.unit && a.unit === b.unit) return a.unit;
@@ -526,6 +719,82 @@ function isPureLength(dimension) {
 
 function isLength1(dimension) {
   return !!dimension && dimension.l === 1 && dimension.m === 0 && dimension.t === 0;
+}
+
+function isTime1(dimension) {
+  return !!dimension && dimension.l === 0 && dimension.m === 0 && dimension.t === 1;
+}
+
+export function raise(y, x) {
+  if (!isZeroDim(x.dim)) return fail("Power must be a plain number");
+  const exponent = x.value;
+  const whole = Number.isInteger(exponent);
+  if (!whole && !isZeroDim(y.dim)) return fail("Power must be a whole number");
+  const value = y.value ** exponent;
+  if (!Number.isFinite(value)) return fail("Undefined");
+  const dim = whole ? scaleDim(y.dim, exponent) : { l: 0, m: 0, t: 0 };
+  return ok(value, dim, isZeroDim(dim) ? null : y.unit ?? null);
+}
+
+export function squareRoot(quantity) {
+  if (quantity.value < 0) return fail("Undefined");
+  for (const key of ["l", "m", "t"]) {
+    if (quantity.dim[key] % 2 !== 0) return fail("Needs a square");
+  }
+  const dim = { l: quantity.dim.l / 2, m: quantity.dim.m / 2, t: quantity.dim.t / 2 };
+  return ok(Math.sqrt(quantity.value), dim, isZeroDim(dim) ? null : quantity.unit ?? null);
+}
+
+export function reciprocal(quantity) {
+  if (quantity.value === 0) return fail("Divide by zero");
+  const value = 1 / quantity.value;
+  if (!Number.isFinite(value)) return fail("Undefined");
+  const dim = scaleDim(quantity.dim, -1);
+  return ok(value, dim, isZeroDim(dim) ? null : quantity.unit ?? null);
+}
+
+export function logarithm(quantity, base) {
+  if (!isZeroDim(quantity.dim)) return fail("Needs a plain number");
+  if (!(quantity.value > 0)) return fail("Out of range");
+  const value = base === 10 ? Math.log10(quantity.value) : Math.log(quantity.value);
+  if (!Number.isFinite(value)) return fail("Undefined");
+  return ok(value, { l: 0, m: 0, t: 0 });
+}
+
+export function exponential(quantity, base) {
+  if (!isZeroDim(quantity.dim)) return fail("Needs a plain number");
+  const value = base === 10 ? 10 ** quantity.value : Math.exp(quantity.value);
+  if (!Number.isFinite(value)) return fail("Undefined");
+  return ok(value, { l: 0, m: 0, t: 0 });
+}
+
+export function trig(name, value, angle = "deg") {
+  const degrees = angle !== "rad";
+  if (!Number.isFinite(value)) return fail("Undefined");
+  if (name === "tan" && degrees && nearRightAngle(value)) return fail("Undefined");
+  const radians = (degrees ? value * Math.PI : value) / (degrees ? 180 : 1);
+  let result;
+  if (name === "sin") result = Math.sin(radians);
+  else if (name === "cos") result = Math.cos(radians);
+  else if (name === "tan") result = Math.tan(radians);
+  else if (name === "asin" || name === "acos") {
+    if (value < -1 || value > 1) return fail("Out of range");
+    result = name === "asin" ? Math.asin(value) : Math.acos(value);
+    if (degrees) result *= 180 / Math.PI;
+  } else if (name === "atan") {
+    result = Math.atan(value);
+    if (degrees) result *= 180 / Math.PI;
+  } else if (name === "sinh") result = Math.sinh(value);
+  else if (name === "cosh") result = Math.cosh(value);
+  else if (name === "tanh") result = Math.tanh(value);
+  else return fail("Unknown function");
+  if (!Number.isFinite(result)) return fail("Undefined");
+  return ok(result, { l: 0, m: 0, t: 0 });
+}
+
+function nearRightAngle(degrees) {
+  const wrapped = ((degrees % 180) + 180) % 180;
+  return Math.abs(wrapped - 90) < 1e-8;
 }
 
 function ok(value, dimension, unit = null) {

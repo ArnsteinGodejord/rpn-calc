@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { add, convertTarget, div, formatQuantity, mul, parseInput, sub } from "../src/quantity.js";
+import { add, convertTarget, div, exponential, formatQuantity, logarithm, mul, parseInput, raise, reciprocal, squareRoot, sub, trig } from "../src/quantity.js";
 
 const L = (l) => ({ l, m: 0, t: 0 });
 const ZERO = { l: 0, m: 0, t: 0 };
@@ -62,6 +62,12 @@ assert.equal(length("5 ft").value, 60);
 assert.deepEqual(length("10 mm").dim, L(1));
 assert.deepEqual(parseInput("5 ft^2").dim, L(2));
 assert.equal(formatQuantity(parseInput("5 ft^2")), "5 ft^2");
+assert.equal(formatQuantity(parseInput("5 ft2")), "5 ft^2");
+assert.equal(formatQuantity(parseInput("5ft2")), "5 ft^2");
+assert.equal(parseInput("5 ft2").value, parseInput("5 ft^2").value);
+assert.equal(formatQuantity(parseInput("2 ft3")), "2 ft^3");
+assert.equal(formatQuantity(parseInput("4 m2")), "4 m^2");
+assert.equal(formatQuantity(parseInput("3 mm2")), "3 mm^2");
 assert.equal(formatQuantity(parseInput("5 ft")), "5 ft");
 assert.equal(formatQuantity(parseInput("10 mm")), "10 mm");
 assert.equal(formatQuantity(parseInput("2 m")), "2 m");
@@ -116,6 +122,70 @@ assert.equal(formatQuantity(div(parseInput("10 kN"), parseInput("2 m"))), "5 kN/
 assert.equal(formatQuantity(parseInput("1 ksf")), "1 ksf");
 assert.equal(formatQuantity({ ...parseInput("1 ksf"), unit: "psf" }), "1000 psf");
 near(formatQuantity({ ...parseInput("1 kip/ft"), unit: "kN/m" }), 4.4482216152605 / 0.3048);
+
+assert.equal(formatQuantity(parseInput("2 MN")), "2 MN");
+assert.ok(Math.abs(parseInput("1 MN").value / parseInput("1 kN").value - 1000) < 1e-6);
+assert.equal(formatQuantity(parseInput("2 kn")), "2 kN");
+assert.ok(Math.abs(parseInput("1 km").value / parseInput("1 m").value - 1000) < 1e-6);
+near(formatQuantity({ ...parseInput("1 mi"), unit: "m" }), 1609.344);
+near(formatQuantity({ ...parseInput("1 nmi"), unit: "m" }), 1852);
+assert.equal(formatQuantity(parseInput("3 miles")), "3 mi");
+assert.equal(formatQuantity(div(parseInput("10 m"), parseInput("2 s"))), "5 m/s");
+assert.equal(formatQuantity(div(parseInput("12 ft"), parseInput("2 s"))), "6 ft/s");
+assert.equal(formatQuantity(div(parseInput("1 nmi"), parseInput("1 hr"))), "1 knot");
+assert.equal(formatQuantity(parseInput("60 mph")), "60 mi/hr");
+assert.equal(formatQuantity(parseInput("10 km/h")), "10 km/hr");
+near(formatQuantity({ ...parseInput("1 knot"), unit: "m/s" }), 1852 / 3600);
+assert.equal(formatQuantity(parseInput("4 mm/s")), "4 mm/s");
+assert.equal(add(parseInput("1 m/s"), parseInput("1 s")).ok, false);
+
+assert.equal(formatQuantity(trig("sin", 30, "deg")), "0.5");
+assert.equal(formatQuantity(trig("cos", 60, "deg")), "0.5");
+assert.equal(formatQuantity(trig("tan", 45, "deg")), "1");
+assert.equal(formatQuantity(trig("asin", 0.5, "deg")), "30");
+assert.equal(formatQuantity(trig("acos", 0.5, "deg")), "60");
+assert.equal(formatQuantity(trig("atan", 1, "deg")), "45");
+assert.equal(formatQuantity(trig("sin", Math.PI / 2, "rad")), "1");
+assert.equal(formatQuantity(trig("sinh", 0, "deg")), "0");
+assert.equal(formatQuantity(trig("cosh", 0, "deg")), "1");
+assert.equal(formatQuantity(trig("tanh", 0, "deg")), "0");
+assert.equal(trig("asin", 2, "deg").ok, false);
+assert.equal(trig("tan", 90, "deg").ok, false);
+
+assert.equal(formatQuantity(raise(parseInput("4 ft"), parseInput("2"))), "16 ft^2");
+assert.equal(formatQuantity(squareRoot(parseInput("16 ft^2"))), "4 ft");
+assert.equal(formatQuantity(squareRoot(parseInput("9"))), "3");
+assert.equal(formatQuantity(reciprocal(parseInput("4"))), "0.25");
+assert.equal(formatQuantity(logarithm(parseInput("100"), 10)), "2");
+assert.equal(formatQuantity(logarithm(parseInput(String(Math.E)), Math.E)), "1");
+assert.equal(formatQuantity(exponential(parseInput("2"), 10)), "100");
+assert.equal(formatQuantity(exponential(parseInput("0"), Math.E)), "1");
+assert.equal(logarithm(parseInput("-1"), 10).ok, false);
+assert.equal(squareRoot(parseInput("-4")).ok, false);
+assert.equal(raise(parseInput("4 ft"), parseInput("1.5")).ok, false);
+
+assert.equal(formatQuantity(parseInput("2:23:12.56")), "2:23:12.56");
+assert.equal(formatQuantity(parseInput("2:3")), "2:03:00");
+assert.equal(formatQuantity(parseInput(":2:3")), "0:02:03");
+assert.equal(formatQuantity(parseInput("12 d :2:3")), "12 d 0:02:03");
+assert.equal(formatQuantity(parseInput("12:32")), "12:32:00");
+assert.equal(formatQuantity(parseInput("12 d 3:04")), "12 d 3:04:00");
+assert.equal(formatQuantity(parseInput("12:32:00")), "12:32:00");
+assert.equal(formatQuantity(parseInput("0:12:32")), "0:12:32");
+assert.equal(formatQuantity(parseInput("2 hr 3s")), "2:00:03");
+assert.equal(formatQuantity(parseInput("2 hr 3 min 4 s")), "2:03:04");
+assert.equal(formatQuantity(parseInput("12 d 3 hr 4 min 3.12 s")), "12 d 3:04:03.12");
+assert.equal(formatQuantity(parseInput("12 days 3 hours 4 minutes 3.12 seconds")), "12 d 3:04:03.12");
+assert.equal(parseInput("12:03:04:03.12").error, "Days use d");
+assert.equal(formatQuantity(parseInput("12 d 3:04:03.12")), "12 d 3:04:03.12");
+assert.equal(formatQuantity(parseInput("26:00:00")), "1 d 2:00:00");
+assert.equal(formatQuantity(parseInput("3 hr")), "3 hr");
+assert.equal(formatQuantity(parseInput("12 d")), "12 d");
+assert.equal(
+  formatQuantity(add(parseInput("12 d"), add(parseInput("3 hr"), add(parseInput("4 min"), parseInput("3.12 s"))))),
+  "12 d 3:04:03.12",
+);
+assert.equal(formatQuantity(add(parseInput("2 s"), parseInput("3 s"))), "5 s");
 
 console.log("quantity tests passed");
 

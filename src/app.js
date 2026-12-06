@@ -5,12 +5,18 @@ import {
   compatible,
   convertTarget,
   div,
+  exponential,
   formatQuantity,
   hasTrailingUnit,
+  logarithm,
   mul,
   parseInput,
+  raise,
+  reciprocal,
+  squareRoot,
   stripTrailingUnit,
   sub,
+  trig,
   unitRejectMessage,
 } from "./quantity.js";
 
@@ -31,26 +37,22 @@ const MENUS = [
   ]),
   menu([
     { label: "mm", act: "unit:mm" },
+    { label: "km", act: "unit:km" },
+    { label: "mi", act: "unit:mi" },
+    { label: "nmi", act: "unit:nmi" },
+  ]),
+  menu([
     { label: "/", act: "slash" },
-    { label: "SPC", act: "space" },
     { label: "SWAP", act: "swap" },
     { label: "FRAC", act: "display:fraction" },
     { label: "DEC", act: "display:decimal" },
   ]),
   menu([
-    { label: "CLR", act: "clear" },
-    { label: "1/4", act: "denom:4" },
-    { label: "1/8", act: "denom:8" },
-    { label: "1/16", act: "denom:16" },
-    { label: "1/32", act: "denom:32" },
-    { label: "1/64", act: "denom:64" },
-  ]),
-  menu([{ label: "1/128", act: "denom:128" }]),
-  menu([
     { label: "lbf", act: "unit:lbf" },
     { label: "kip", act: "unit:kip" },
     { label: "N", act: "unit:N" },
     { label: "kN", act: "unit:kN" },
+    { label: "MN", act: "unit:MN" },
   ]),
   menu([
     { label: "psi", act: "unit:psi" },
@@ -79,6 +81,55 @@ const MENUS = [
     { label: "kg/m3", act: "unit:kg/m^3" },
     { label: "g/cm3", act: "unit:g/cm^3" },
   ]),
+  menu([
+    { label: "s", act: "unit:s" },
+    { label: "min", act: "unit:min" },
+    { label: "hr", act: "unit:hr" },
+    { label: "d", act: "unit:d" },
+    { label: ":", act: "colon" },
+  ]),
+  menu([
+    { label: "ft/s", act: "unit:ft/s" },
+    { label: "ft/min", act: "unit:ft/min" },
+    { label: "ft/hr", act: "unit:ft/hr" },
+    { label: "in/s", act: "unit:in/s" },
+    { label: "in/min", act: "unit:in/min" },
+    { label: "in/hr", act: "unit:in/hr" },
+  ]),
+  menu([
+    { label: "mi/s", act: "unit:mi/s" },
+    { label: "mi/min", act: "unit:mi/min" },
+    { label: "mi/hr", act: "unit:mi/hr" },
+    { label: "knot", act: "unit:knot" },
+  ]),
+  menu([
+    { label: "m/s", act: "unit:m/s" },
+    { label: "m/min", act: "unit:m/min" },
+    { label: "m/hr", act: "unit:m/hr" },
+    { label: "mm/s", act: "unit:mm/s" },
+    { label: "mm/min", act: "unit:mm/min" },
+    { label: "mm/hr", act: "unit:mm/hr" },
+  ]),
+  menu([
+    { label: "km/s", act: "unit:km/s" },
+    { label: "km/min", act: "unit:km/min" },
+    { label: "km/hr", act: "unit:km/hr" },
+  ]),
+];
+
+const EXTRA = [
+  menu([
+    { label: "1/4", act: "denom:4" },
+    { label: "1/8", act: "denom:8" },
+    { label: "1/16", act: "denom:16" },
+    { label: "1/32", act: "denom:32" },
+    { label: "1/64", act: "denom:64" },
+    { label: "1/128", act: "denom:128" },
+  ]),
+  menu([
+    { label: "SPC", act: "space" },
+    { label: "CLR", act: "clear" },
+  ]),
 ];
 
 const PAD = [
@@ -90,17 +141,17 @@ const PAD = [
     { act: "del", label: "DEL", orange: "CLEAR" },
   ],
   [
-    { act: "dead", label: "yˣ" },
-    { act: "dead", label: "√x" },
-    { act: "dead", label: "SIN" },
-    { act: "dead", label: "COS" },
-    { act: "dead", label: "TAN" },
+    { act: "yx", label: "yˣ", orange: "LOG", left: "10^x" },
+    { act: "sqrt", label: "√x", orange: "LN", left: "e^x" },
+    { act: "sin", label: "SIN", orange: "ASIN", left: "SINH" },
+    { act: "cos", label: "COS", orange: "ACOS", left: "COSH" },
+    { act: "tan", label: "TAN", orange: "ATAN", left: "TANH" },
   ],
   [
     { act: "eex", label: "EEX" },
     { act: "chs", label: "+/−" },
     { act: "dead", label: "X" },
-    { act: "dead", label: "1/x" },
+    { act: "recip", label: "1/x" },
     { act: "div", label: "÷" },
   ],
   [
@@ -143,7 +194,9 @@ const state = {
   mode: "fraction",
   unit: "ftin",
   system: "us",
+  angle: "deg",
   menuPage: 0,
+  extra: false,
   message: "",
   choose: null,
 };
@@ -160,10 +213,12 @@ function loadSettings() {
     const mode = localStorage.getItem("rpn.mode");
     const unit = localStorage.getItem("rpn.unit");
     const system = localStorage.getItem("rpn.system");
+    const angle = localStorage.getItem("rpn.angle");
     if (DENOMINATIONS.includes(denom)) state.denom = denom;
     if (mode === "fraction" || mode === "decimal") state.mode = mode;
     if (DISPLAY_UNITS.includes(unit)) state.unit = unit;
     if (system === "iso" || system === "us") state.system = system;
+    if (angle === "deg" || angle === "rad") state.angle = angle;
   } catch {
     /* private mode */
   }
@@ -175,6 +230,7 @@ function saveSettings() {
     localStorage.setItem("rpn.mode", state.mode);
     localStorage.setItem("rpn.unit", state.unit);
     localStorage.setItem("rpn.system", state.system);
+    localStorage.setItem("rpn.angle", state.angle);
   } catch {
     /* private mode */
   }
@@ -187,7 +243,7 @@ function render() {
       <div class="bezel">
         <div class="lcd">
           <div class="header">
-            <span class="brand">RPN <button data-act="toggle-system" aria-label="Unit system"><b>${state.system === "us" ? "US" : "ISO"}</b></button></span>
+            <span class="brand">RPN <button data-act="toggle-system" aria-label="Unit system"><b>${state.system === "us" ? "US" : "ISO"}</b></button> <button data-act="toggle-angle" aria-label="Angle mode"><b>${state.angle === "rad" ? "RAD" : "DEG"}</b></button></span>
             <span class="shift-flag">${state.shift === "left" ? "LS" : state.shift === "right" ? "RS" : ""}</span>
             <button class="status" data-act="mode" aria-label="Settings"><b>${state.mode === "decimal" ? "DEC" : "FRAC"}</b> 1/${state.denom} ${unitLabel(state.unit)}</button>
           </div>
@@ -204,7 +260,7 @@ function render() {
         ${navKey("up", "▲", "up")}
         ${navKey("dead", "VAR")}
         ${navKey("prev", "PREV")}
-        ${navKey("next", "NXT")}
+        ${navKey("next", "NXT", "", "MORE")}
         ${navKey("left", "◀")}
         ${navKey("down", "▼")}
         ${navKey("right", "▶")}
@@ -291,6 +347,11 @@ function renderChoose() {
       ${displayButtons}
       <div class="group">UNIT SYSTEM</div>
       ${systemButtons}
+      <div class="group">ANGLE</div>
+      ${["deg", "rad"].map((angle) => {
+        const on = state.choose.angle === angle ? "on" : "";
+        return `<button class="${on}" data-act="choose-angle:${angle}">${angle === "rad" ? "Radians" : "Degrees"}</button>`;
+      }).join("")}
       <div class="group">LENGTH UNIT</div>
       ${unitButtons}
       <div class="group">SMALLEST FRACTION</div>
@@ -304,17 +365,21 @@ function unitLabel(unit) {
 }
 
 function renderPadKey(key) {
+  const shifted = state.shift === "right" ? key.orange : state.shift === "left" ? key.left : "";
+  const label = shifted || key.label;
   const classes = ["key"];
   if (key.act === "dead") classes.push("dead");
   if (key.light) classes.push("light-key");
   if (key.orangeKey) classes.push("orange-key");
-  const orange = key.orange ? `<span class="orange">${key.orange}</span>` : "";
-  return `<button class="${classes.join(" ")}" data-act="${key.act}" aria-label="${escapeHtml(key.label)}">${orange}<span class="main">${escapeHtml(key.label)}</span></button>`;
+  if (shifted) classes.push("menu-key");
+  const orange = key.orange && !shifted ? `<span class="orange">${key.orange}</span>` : "";
+  return `<button class="${classes.join(" ")}" data-act="${key.act}" aria-label="${escapeHtml(label)}">${orange}<span class="main">${escapeHtml(label)}</span></button>`;
 }
 
-function navKey(act, label, extra = "") {
+function navKey(act, label, extra = "", orange = "") {
   const dead = act === "dead" ? "dead" : "";
-  return `<button class="key ${dead} ${extra}" data-act="${act}" aria-label="${label}"><span class="main">${label}</span></button>`;
+  const mark = orange ? `<span class="orange">${orange}</span>` : "";
+  return `<button class="key ${dead} ${extra}" data-act="${act}" aria-label="${label}">${mark}<span class="main">${label}</span></button>`;
 }
 
 function blankMenu() {
@@ -342,9 +407,33 @@ function visibleMenus() {
       blankMenu(),
     ];
   }
+  if (state.extra) return EXTRA;
   const first = state.menuPage % MENUS.length;
   const second = (first + 1) % MENUS.length;
   return [MENUS[first], MENUS[second]];
+}
+
+function unary(name) {
+  if (state.editing && !commitEntry()) return;
+  if (!state.stack.length) {
+    state.message = "Too few arguments";
+    return;
+  }
+  const item = state.stack[0];
+  let result;
+  if (name === "sqrt") result = squareRoot(item);
+  else if (name === "recip") result = reciprocal(item);
+  else if (name === "log") result = logarithm(item, 10);
+  else if (name === "ln") result = logarithm(item, Math.E);
+  else if (name === "exp10") result = exponential(item, 10);
+  else if (name === "exp") result = exponential(item, Math.E);
+  else if (item.dim.l || item.dim.m || item.dim.t) result = { ok: false, error: "Needs a plain number" };
+  else result = trig(name, item.value, state.angle);
+  if (!result.ok) {
+    state.message = result.error;
+    return;
+  }
+  state.stack[0] = { value: result.value, dim: result.dim, unit: result.unit ?? null };
 }
 
 function vibrate() {
@@ -358,6 +447,20 @@ function press(act) {
     if (shift === "right" && act === "del") {
       clearAll();
       state.message = "";
+      render();
+      return;
+    }
+    if (shift === "right" && act === "next") {
+      state.extra = !state.extra;
+      state.message = "";
+      render();
+      return;
+    }
+    const rightShift = { sin: "asin", cos: "acos", tan: "atan", yx: "log", sqrt: "ln" };
+    const leftShift = { sin: "sinh", cos: "cosh", tan: "tanh", yx: "exp10", sqrt: "exp" };
+    const shifted = shift === "right" ? rightShift[act] : shift === "left" ? leftShift[act] : "";
+    if (shifted) {
+      unary(shifted);
       render();
       return;
     }
@@ -385,6 +488,7 @@ function press(act) {
     state.denom = state.choose.denom;
     state.unit = state.choose.unit;
     state.system = state.choose.system;
+    state.angle = state.choose.angle;
     state.choose = null;
     saveSettings();
     render();
@@ -410,6 +514,11 @@ function press(act) {
     render();
     return;
   }
+  if (act.startsWith("choose-angle:")) {
+    state.choose.angle = act.slice("choose-angle:".length);
+    render();
+    return;
+  }
   if (state.choose) {
     render();
     return;
@@ -424,11 +533,13 @@ function press(act) {
   } else if (act === "noop") {
     /* blank menu key */
   } else if (act === "mode") {
-    state.choose = { mode: state.mode, denom: state.denom, unit: state.unit, system: state.system };
+    state.choose = { mode: state.mode, denom: state.denom, unit: state.unit, system: state.system, angle: state.angle };
   } else if (act === "next") {
-    state.menuPage = (state.menuPage + 1) % MENUS.length;
+    if (state.extra) state.extra = false;
+    else state.menuPage = (state.menuPage + 1) % MENUS.length;
   } else if (act === "prev") {
-    state.menuPage = (state.menuPage - 1 + MENUS.length) % MENUS.length;
+    if (state.extra) state.extra = false;
+    else state.menuPage = (state.menuPage - 1 + MENUS.length) % MENUS.length;
   } else if (act === "cancel") {
     state.editing = false;
     state.entry = "";
@@ -462,6 +573,13 @@ function press(act) {
   } else if (act === "toggle-system") {
     state.system = state.system === "us" ? "iso" : "us";
     saveSettings();
+  } else if (act === "toggle-angle") {
+    state.angle = state.angle === "deg" ? "rad" : "deg";
+    saveSettings();
+  } else if (act === "sin" || act === "cos" || act === "tan" || act === "sqrt" || act === "recip") {
+    unary(act);
+  } else if (act === "yx") {
+    operate(raise);
   } else if (act.startsWith("system:")) {
     state.system = act.slice("system:".length);
     saveSettings();
@@ -479,6 +597,8 @@ function press(act) {
     insertUnit('"');
   } else if (act === "slash") {
     insert("/");
+  } else if (act === "colon") {
+    insert(":");
   } else if (act === "space") {
     if (state.editing) insert(" ");
   } else if (act === "left") {
@@ -603,6 +723,11 @@ function insertUnit(unit) {
   }
   if (/\^/.test(state.entry) || /e[+-]?$/i.test(state.entry.trim())) {
     state.message = "Finish the power first";
+    return;
+  }
+  if ((unit === "d" || unit === "hr" || unit === "min" || unit === "s") && /\d\s*$/.test(state.entry) && /(?:\bd\b|\bhr\b|\bmin\b|\bs\b)/.test(state.entry)) {
+    state.entry = `${state.entry.trimEnd()} ${unit}`;
+    state.cursor = state.entry.length;
     return;
   }
   const replaced = stripTrailingUnit(state.entry);
