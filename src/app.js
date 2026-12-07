@@ -18,7 +18,7 @@ import {
   sub,
   trig,
   unitRejectMessage,
-} from "./quantity.js";
+} from "./quantity.js?v=13";
 
 function menu(keys) {
   const row = keys.slice();
