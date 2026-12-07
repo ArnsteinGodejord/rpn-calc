@@ -10,6 +10,7 @@ const MASS = { l: 0, m: 1, t: 0 };
 const FORCE = { l: 1, m: 1, t: -2 };
 const PRESSURE = { l: -1, m: 1, t: -2 };
 const LINE = { l: 0, m: 1, t: -2 };
+const MOMENT = { l: 2, m: 1, t: -2 };
 const DENSITY = { l: -3, m: 1, t: 0 };
 const TIME = { l: 0, m: 0, t: 1 };
 const SPEED = { l: 1, m: 0, t: -1 };
@@ -38,6 +39,12 @@ const UNITS = {
   lbf: spec("lbf", FORCE, SCALE_LBF),
   kip: spec("kip", FORCE, SCALE_LBF * 1000),
   tf: spec("tf", FORCE, SCALE_N * 1000 * TF_PER_KN),
+  "kip-ft": spec("kip-ft", MOMENT, SCALE_LBF * 1000 * 12),
+  "kip-in": spec("kip-in", MOMENT, SCALE_LBF * 1000),
+  "lbf-ft": spec("lbf-ft", MOMENT, SCALE_LBF * 12),
+  "lbf-in": spec("lbf-in", MOMENT, SCALE_LBF),
+  kNm: spec("kNm", MOMENT, SCALE_N * 1000 * IN_PER_M),
+  MNm: spec("MNm", MOMENT, SCALE_N * 1e6 * IN_PER_M),
   Pa: spec("Pa", PRESSURE, SCALE_PA),
   kPa: spec("kPa", PRESSURE, SCALE_PA * 1000),
   MPa: spec("MPa", PRESSURE, SCALE_PA * 1e6),
@@ -85,6 +92,36 @@ const ALIAS = {
   lbf: "lbf",
   kip: "kip",
   kips: "kip",
+  "kip-ft": "kip-ft",
+  "kip ft": "kip-ft",
+  kipft: "kip-ft",
+  "ft-kip": "kip-ft",
+  "ft kip": "kip-ft",
+  "kip-in": "kip-in",
+  "kip in": "kip-in",
+  kipin: "kip-in",
+  "in-kip": "kip-in",
+  "in kip": "kip-in",
+  "lbf-ft": "lbf-ft",
+  "lbf ft": "lbf-ft",
+  "lb-ft": "lbf-ft",
+  "lb ft": "lbf-ft",
+  "ft-lbf": "lbf-ft",
+  "ft-lb": "lbf-ft",
+  "ft lb": "lbf-ft",
+  "lbf-in": "lbf-in",
+  "lbf in": "lbf-in",
+  "lb-in": "lbf-in",
+  "lb in": "lbf-in",
+  "in-lbf": "lbf-in",
+  "in-lb": "lbf-in",
+  "in lb": "lbf-in",
+  knm: "kNm",
+  "kn-m": "kNm",
+  "kn m": "kNm",
+  mnm: "MNm",
+  "mn-m": "MNm",
+  "mn m": "MNm",
   tf: "tf",
   pa: "Pa",
   pascal: "Pa",
@@ -194,6 +231,36 @@ ALIAS["min/miles"] = "min/mi";
 ALIAS["min/km"] = "min/km";
 
 const TOKEN_SOURCE = [
+  "kip-ft",
+  "kip ft",
+  "kipft",
+  "ft-kip",
+  "ft kip",
+  "kip-in",
+  "kip in",
+  "kipin",
+  "in-kip",
+  "in kip",
+  "lbf-ft",
+  "lbf ft",
+  "lb-ft",
+  "lb ft",
+  "ft-lbf",
+  "ft-lb",
+  "ft lb",
+  "lbf-in",
+  "lbf in",
+  "lb-in",
+  "lb in",
+  "in-lbf",
+  "in-lb",
+  "in lb",
+  "kn-m",
+  "kn m",
+  "knm",
+  "mn-m",
+  "mn m",
+  "mnm",
   "kilonewtons?",
   "newtons?",
   "pascals?",
@@ -361,13 +428,13 @@ export function sub(a, b) {
 
 export function mul(a, b) {
   const dimension = addDim(a.dim, b.dim);
-  return ok(a.value * b.value, dimension, keptUnit(a, b, dimension));
+  return ok(a.value * b.value, dimension, keptUnit(a, b, dimension) ?? momentUnit(a, b, dimension) ?? forceUnit(a, b, dimension));
 }
 
 export function div(a, b) {
   if (b.value === 0) return fail("Divide by zero");
   const dimension = subDim(a.dim, b.dim);
-  return ok(a.value / b.value, dimension, keptUnit(a, b, dimension) ?? lineLoadUnit(a, b, dimension) ?? speedUnit(a, b, dimension) ?? accelUnit(a, b, dimension) ?? paceUnit(a, b, dimension));
+  return ok(a.value / b.value, dimension, keptUnit(a, b, dimension) ?? lineLoadUnit(a, b, dimension) ?? momentUnit(a, b, dimension) ?? forceUnit(a, b, dimension) ?? speedUnit(a, b, dimension) ?? accelUnit(a, b, dimension) ?? paceUnit(a, b, dimension));
 }
 
 export function formatQuantity(quantity, options = {}) {
@@ -380,7 +447,9 @@ export function formatQuantity(quantity, options = {}) {
   if (quantity.unit === "hms" && isTime1(quantity.dim)) return formatClock(quantity.value);
 
   let preferred = quantity.unit;
-  if (!preferred || !UNITS[preferred]) preferred = isPureLength(quantity.dim) ? display : defaultLabel(quantity.dim, system);
+  if (!preferred || !UNITS[preferred] || displayPower(quantity.dim, UNITS[preferred].dim) == null) {
+    preferred = isPureLength(quantity.dim) ? display : defaultLabel(quantity.dim, system);
+  }
   if (preferred === "ftin" && isLength1(quantity.dim)) {
     return mode === "decimal" ? formatLengthDecimal(quantity.value) : formatLengthFraction(quantity.value, denom);
   }
@@ -426,6 +495,7 @@ export function unitRejectMessage(unitName) {
   if (!spec) return "Unknown unit";
   if (sameDim(spec.dim, LENGTH)) return "Not a length";
   if (sameDim(spec.dim, FORCE)) return "Not a force";
+  if (sameDim(spec.dim, MOMENT)) return "Not a moment";
   if (sameDim(spec.dim, PRESSURE)) return "Not a pressure";
   if (sameDim(spec.dim, LINE)) return "Not a line load";
   if (sameDim(spec.dim, MASS)) return "Not a mass";
@@ -654,16 +724,34 @@ function formatClockSeconds(seconds) {
 }
 
 function formatFallback(quantity) {
-  const metres = quantity.value * 0.0254 ** quantity.dim.l;
-  const bits = [];
-  if (quantity.dim.m) bits.push(powerLabel("kg", quantity.dim.m));
-  if (quantity.dim.l) bits.push(powerLabel("m", quantity.dim.l));
-  if (quantity.dim.t) bits.push(powerLabel("s", quantity.dim.t));
-  return `${formatPlain(metres)} ${bits.join(" ")}`.trim();
-}
-
-function powerLabel(name, power) {
-  return power === 1 ? name : `${name}^${power}`;
+  let l = quantity.dim.l;
+  let m = quantity.dim.m;
+  let t = quantity.dim.t;
+  let number = quantity.value * 0.0254 ** l;
+  let newtons = 0;
+  if (m > 0 && l > 0 && t < 0 && (-t) % 2 === 0) {
+    const count = Math.min(m, l, (-t) / 2);
+    if (Number.isInteger(count) && count > 0) {
+      newtons = count;
+      m -= count;
+      l -= count;
+      t += 2 * count;
+    }
+  }
+  const numerator = [];
+  const denominator = [];
+  const place = (name, power) => {
+    if (!power) return;
+    const label = Math.abs(power) === 1 ? name : `${name}^${Math.abs(power)}`;
+    (power > 0 ? numerator : denominator).push(label);
+  };
+  place("N", newtons);
+  place("kg", m);
+  place("m", l);
+  place("s", t);
+  const top = numerator.join(" ") || "1";
+  const unit = denominator.length ? `${top}/${denominator.join(" ")}` : top;
+  return `${formatPlain(number)} ${unit}`.trim();
 }
 
 function trimNumber(value) {
@@ -686,6 +774,7 @@ function gcd(a, b) {
 function defaultLabel(dimension, system) {
   const us = system === "us";
   if (sameDim(dimension, FORCE)) return us ? "kip" : "kN";
+  if (sameDim(dimension, MOMENT)) return us ? "kip-ft" : "kNm";
   if (sameDim(dimension, PRESSURE)) return us ? "psi" : "kPa";
   if (sameDim(dimension, LINE)) return us ? "kip/ft" : "kN/m";
   if (sameDim(dimension, MASS)) return us ? "lb" : "kg";
@@ -712,6 +801,55 @@ function displayPower(quantityDim, unitDim) {
   }
   if (power == null || power === 0) return null;
   return power;
+}
+
+function forceUnit(a, b, result) {
+  if (!sameDim(result, FORCE)) return null;
+  const accel = sameDim(a.dim, ACCEL) ? a.unit : sameDim(b.dim, ACCEL) ? b.unit : null;
+  if (accel === "m/s^2") return "N";
+  if (accel === "ft/s^2") return "lbf";
+  return null;
+}
+
+function momentUnit(a, b, result) {
+  if (sameDim(result, MOMENT)) {
+    const force = sameDim(a.dim, FORCE) ? a.unit : sameDim(b.dim, FORCE) ? b.unit : null;
+    const lengthName = isLength1(a.dim) ? a.unit : isLength1(b.dim) ? b.unit : null;
+    const length = lengthName === "ftin" ? "ft" : lengthName;
+    const pairs = {
+      "kip|ft": "kip-ft",
+      "kip|in": "kip-in",
+      "lbf|ft": "lbf-ft",
+      "lbf|in": "lbf-in",
+      "kN|m": "kNm",
+      "MN|m": "MNm",
+    };
+    return pairs[`${force}|${length}`] ?? null;
+  }
+  if (sameDim(a.dim, MOMENT) && isLength1(b.dim) && sameDim(result, FORCE)) {
+    const length = b.unit === "ftin" ? "ft" : b.unit;
+    const pairs = {
+      "kip-ft|ft": "kip",
+      "kip-in|in": "kip",
+      "lbf-ft|ft": "lbf",
+      "lbf-in|in": "lbf",
+      "kNm|m": "kN",
+      "MNm|m": "MN",
+    };
+    return pairs[`${a.unit}|${length}`] ?? null;
+  }
+  if (sameDim(a.dim, MOMENT) && sameDim(b.dim, FORCE) && isLength1(result)) {
+    const pairs = {
+      "kip-ft|kip": "ft",
+      "kip-in|kip": "in",
+      "lbf-ft|lbf": "ft",
+      "lbf-in|lbf": "in",
+      "kNm|kN": "m",
+      "MNm|MN": "m",
+    };
+    return pairs[`${a.unit}|${b.unit}`] ?? null;
+  }
+  return null;
 }
 
 function lineLoadUnit(a, b, result) {
