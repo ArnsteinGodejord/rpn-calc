@@ -18,7 +18,7 @@ import {
   sub,
   trig,
   unitRejectMessage,
-} from "./quantity.js?v=13";
+} from "./quantity.js?v=14";
 
 function menu(keys) {
   const row = keys.slice();
@@ -302,9 +302,9 @@ function render() {
         ${navKey("mode", "MODE")}
         ${navKey("dead", "TOOL")}
         ${navKey("up", "▲", "up")}
-        ${navKey("dead", "VAR")}
+        ${navKey("categories", "CAT")}
         ${navKey("prev", "PREV")}
-        ${navKey("next", "NXT", "", "MORE")}
+        ${navKey("next", "NXT")}
         ${navKey("left", "◀")}
         ${navKey("down", "▼")}
         ${navKey("right", "▶")}
@@ -315,9 +315,14 @@ function render() {
     </div>
   `;
   root.querySelectorAll("[data-act]").forEach((button) => {
-    button.addEventListener("click", () => {
-      vibrate();
-      press(button.dataset.act);
+    button.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      activateKey(button.dataset.act);
+    });
+    button.addEventListener("click", (event) => {
+      if (event.detail !== 0) return;
+      activateKey(button.dataset.act);
     });
   });
   const stack = root.querySelector(".stack");
@@ -481,8 +486,18 @@ function unary(name) {
   state.stack[0] = { value: result.value, dim: result.dim, unit: result.unit ?? null };
 }
 
+let lastKeyAt = 0;
+
+function activateKey(act) {
+  const now = performance.now();
+  if (now - lastKeyAt < 40) return;
+  lastKeyAt = now;
+  vibrate();
+  press(act);
+}
+
 function vibrate() {
-  if (navigator.vibrate) navigator.vibrate(20);
+  if (navigator.vibrate) navigator.vibrate(25);
 }
 
 function press(act) {
@@ -491,14 +506,6 @@ function press(act) {
     state.shift = null;
     if (shift === "right" && act === "del") {
       clearAll();
-      state.message = "";
-      render();
-      return;
-    }
-    if (shift === "right" && act === "next") {
-      state.picker = !state.picker;
-      state.backToPicker = false;
-      state.extra = false;
       state.message = "";
       render();
       return;
@@ -579,6 +586,10 @@ function press(act) {
     state.message = "Not yet";
   } else if (act === "noop") {
     /* blank menu key */
+  } else if (act === "categories") {
+    state.picker = !state.picker;
+    state.backToPicker = false;
+    state.extra = false;
   } else if (act === "mode") {
     state.choose = { mode: state.mode, denom: state.denom, unit: state.unit, system: state.system, angle: state.angle };
   } else if (act.startsWith("pick:")) {

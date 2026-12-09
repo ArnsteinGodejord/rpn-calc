@@ -21,12 +21,19 @@ body {
 }
 
 button {
+  position: relative;
   font: inherit;
   color: inherit;
   border: 0;
   padding: 0;
   background: none;
   touch-action: manipulation;
+}
+
+button::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
 }
 
 .device {
