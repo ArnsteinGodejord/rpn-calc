@@ -18,7 +18,7 @@ import {
   sub,
   trig,
   unitRejectMessage,
-} from "./quantity.js?v=14";
+} from "./quantity.js?v=15";
 
 function menu(keys) {
   const row = keys.slice();
@@ -192,7 +192,7 @@ const PAD = [
   [
     { act: "eex", label: "EEX" },
     { act: "chs", label: "+/−" },
-    { act: "dead", label: "X" },
+    { act: "square", label: "x²" },
     { act: "recip", label: "1/x" },
     { act: "div", label: "÷" },
   ],
@@ -472,6 +472,7 @@ function unary(name) {
   const item = state.stack[0];
   let result;
   if (name === "sqrt") result = squareRoot(item);
+  else if (name === "square") result = raise(item, { value: 2, dim: { l: 0, m: 0, t: 0 } });
   else if (name === "recip") result = reciprocal(item);
   else if (name === "log") result = logarithm(item, 10);
   else if (name === "ln") result = logarithm(item, Math.E);
@@ -654,7 +655,7 @@ function press(act) {
   } else if (act === "toggle-angle") {
     state.angle = state.angle === "deg" ? "rad" : "deg";
     saveSettings();
-  } else if (act === "sin" || act === "cos" || act === "tan" || act === "sqrt" || act === "recip") {
+  } else if (act === "sin" || act === "cos" || act === "tan" || act === "sqrt" || act === "recip" || act === "square") {
     unary(act);
   } else if (act === "yx") {
     operate(raise);
