@@ -18,7 +18,7 @@ import {
   sub,
   trig,
   unitRejectMessage,
-} from "./quantity.js?v=15";
+} from "./quantity.js?v=16";
 
 function menu(keys) {
   const row = keys.slice();
@@ -37,6 +37,7 @@ const MENUS = [
   ]),
   menu([
     { label: '"', act: "inch" },
+    { label: "/", act: "slash" },
     { label: "km", act: "unit:km" },
     { label: "mi", act: "unit:mi" },
     { label: "nmi", act: "unit:nmi" },
@@ -133,7 +134,6 @@ const MENUS = [
     { label: "min/km", act: "unit:min/km" },
   ]),
   menu([
-    { label: "/", act: "slash" },
     { label: "SWAP", act: "swap" },
     { label: "FRAC", act: "display:fraction" },
     { label: "DEC", act: "display:decimal" },
