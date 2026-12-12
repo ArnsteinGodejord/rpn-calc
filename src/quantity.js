@@ -386,8 +386,10 @@ const TOKEN_SOURCE = [
 ].join("|");
 
 const NUMBER = String.raw`((?:\d+\s+\d+\s*\/\s*\d+)|(?:\d+-\d+\s*\/\s*\d+)|(?:\d+\s*\/\s*\d+)|(?:\d+(?:\.\d+)?)|(?:\.\d+))`;
-const SINGLE = new RegExp(`^${NUMBER}(?:e([+-]?\\d+))?(?:\\s*(${TOKEN_SOURCE})(?:\\^\\s*([+-]?\\d+)|\\s*([2-9]))?)?$`, "i");
-const TRAILING_UNIT = new RegExp(`\\s*(?:${TOKEN_SOURCE})(?:\\^\\s*[+-]?\\d+|\\s*[2-9])?\\s*$`, "i");
+const CARET_POWER = String.raw`\^\s*([+-]?\d+)`;
+const BARE_POWER = String.raw`(?<=[A-Za-z])\s*([2-9])`;
+const SINGLE = new RegExp(`^${NUMBER}(?:e([+-]?\\d+))?(?:\\s*(${TOKEN_SOURCE})(?:${CARET_POWER}|${BARE_POWER})?)?$`, "i");
+const TRAILING_UNIT = new RegExp(`\\s*(?:${TOKEN_SOURCE})(?:\\^\\s*[+-]?\\d+|(?<=[A-Za-z])\\s*[2-9])?\\s*$`, "i");
 const END_UNIT = new RegExp(`(?:${TOKEN_SOURCE})$`, "i");
 
 export const DENOMINATIONS = [2, 4, 8, 16, 32, 64, 128];

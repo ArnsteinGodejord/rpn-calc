@@ -21,6 +21,8 @@ assert.equal(length("5.25'").value, 63);
 assert.equal(length("5' 2.125786\"").value, 62.125786);
 assert.equal(length("5ft 2in").value, 62);
 assert.equal(length("5'2\"").value, 62);
+assert.equal(length("5'2").value, 62);
+assert.equal(length("5' 2").value, 62);
 assert.equal(length("2-3/16\"").value, 2.1875);
 assert.equal(length("-5' 2\"").value, -62);
 

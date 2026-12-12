@@ -18,7 +18,7 @@ import {
   sub,
   trig,
   unitRejectMessage,
-} from "./quantity.js?v=16";
+} from "./quantity.js?v=17";
 
 function menu(keys) {
   const row = keys.slice();
@@ -809,10 +809,21 @@ function insertUnit(unit) {
     state.cursor = state.entry.length;
     return;
   }
+  if ((unit === '"' || unit === "in") && hasOpenFeet(state.entry)) {
+    const body = state.entry.trimEnd();
+    if (unit === '"') state.entry = body.endsWith('"') ? body : `${body}"`;
+    else state.entry = /\bin$/i.test(body) ? body : `${body} in`;
+    state.cursor = state.entry.length;
+    return;
+  }
   const replaced = stripTrailingUnit(state.entry);
   const spacer = replaced.length && !/\s$/.test(replaced) && unit !== "'" && unit !== '"' ? " " : "";
   state.entry = `${replaced}${spacer}${unit}`;
   state.cursor = state.entry.length;
+}
+
+function hasOpenFeet(text) {
+  return /(?:\d\s*'|\b(?:ft|feet|foot)\b)/i.test(text) && !text.includes('"') && !/\bin\b/i.test(text);
 }
 
 function convertUnit(unit) {
