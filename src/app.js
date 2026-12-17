@@ -18,8 +18,10 @@ import {
   sub,
   trig,
   unitRejectMessage,
-} from "./quantity.js?v=21";
-import { solvePolynomial } from "./polynomial.js?v=21";
+} from "./quantity.js?v=22";
+import { solvePolynomial } from "./polynomial.js?v=22";
+
+const VISIBLE_ROOTS = 3;
 
 function menu(keys) {
   const row = keys.slice();
@@ -404,11 +406,22 @@ function renderCommand() {
 }
 
 function renderRootVector() {
-  const rows = state.wizard.roots.map((root, index) => {
-    const marked = index === state.wizard.mark ? " marked" : "";
-    return `<div class="root-row${marked}"><span class="v">${escapeHtml(formatRoot(root))}</span></div>`;
-  }).join("");
-  return `<div class="vector"><div class="bracket"></div><div class="vector-col">${rows}</div><div class="bracket right"></div></div>`;
+  const { roots, mark } = state.wizard;
+  const { start, size } = rootWindow(roots.length, mark);
+  const rows = [];
+  for (let index = start; index < start + size; index += 1) {
+    const marked = index === mark ? " marked" : "";
+    rows.push(`<div class="root-row${marked}"><span class="v">${escapeHtml(formatRoot(roots[index]))}</span></div>`);
+  }
+  return `<div class="vector"><div class="bracket"></div><div class="vector-col">${rows.join("")}</div><div class="bracket right"></div></div>`;
+}
+
+function rootWindow(count, mark) {
+  const size = Math.min(VISIBLE_ROOTS, count);
+  let start = mark - Math.floor((size - 1) / 2);
+  if (start < 0) start = 0;
+  if (start > count - size) start = Math.max(0, count - size);
+  return { start, size };
 }
 
 function formatRoot(root) {
@@ -902,7 +915,11 @@ function wizardBack() {
 function wizardMessage() {
   if (state.wizard?.kind === "degree") return "Degree?";
   if (state.wizard?.kind === "coeff") return coeffPrompt(state.wizard);
-  if (state.wizard?.kind === "roots") return "Up or down, then ENTER";
+  if (state.wizard?.kind === "roots") {
+    const total = state.wizard.roots.length;
+    if (total > VISIBLE_ROOTS) return `Root ${state.wizard.mark + 1} of ${total}, ENTER`;
+    return "Up or down, then ENTER";
+  }
   return "Choose an app";
 }
 
@@ -1008,7 +1025,7 @@ function acceptCoefficient() {
     return;
   }
   state.wizard = { kind: "roots", roots: solved.roots, mark: 0 };
-  state.message = "Up or down, then ENTER";
+  state.message = wizardMessage();
 }
 
 function backspace() {
