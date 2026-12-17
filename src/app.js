@@ -18,8 +18,8 @@ import {
   sub,
   trig,
   unitRejectMessage,
-} from "./quantity.js?v=20";
-import { solvePolynomial } from "./polynomial.js?v=20";
+} from "./quantity.js?v=21";
+import { solvePolynomial } from "./polynomial.js?v=21";
 
 function menu(keys) {
   const row = keys.slice();
@@ -57,6 +57,20 @@ const CATEGORIES = [
     menu([
       { label: "ha", act: "unit:ha" },
       { label: "mi²", act: "unit:mi^2" },
+    ]),
+  ] },
+  { label: "Volume", rows: [
+    menu([
+      { label: "ft3", act: "unit:ft^3" },
+      { label: "in3", act: "unit:in^3" },
+      { label: "yd3", act: "unit:yd^3" },
+      { label: "m3", act: "unit:m^3" },
+      { label: "L", act: "unit:L" },
+      { label: "gal", act: "unit:gal" },
+    ]),
+    menu([
+      { label: "cm3", act: "unit:cm^3" },
+      { label: "mm3", act: "unit:mm^3" },
     ]),
   ] },
   { label: "Force", rows: [menu([
@@ -169,8 +183,8 @@ const CATEGORIES = [
 ];
 
 const PICKER_PAGES = [
-  ["Length", "Area", "Force", "Moment", "Press", "Load", "Mass", "Dens", "Sp wt", "Time", "Speed", "Accel"],
-  ["Pace", "Tools", "More"],
+  ["Length", "Area", "Volume", "Force", "Moment", "Press", "Load", "Mass", "Dens", "Sp wt", "Time", "Speed"],
+  ["Accel", "Pace", "Tools", "More"],
 ];
 
 const COEFF_LETTERS = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
@@ -722,8 +736,10 @@ function press(act) {
     } else shiftCategory(-1);
   } else if (act === "up") {
     if (state.wizard?.kind === "roots") moveRoot(-1);
+    else scrollUnits(-1);
   } else if (act === "down") {
     if (state.wizard?.kind === "roots") moveRoot(1);
+    else scrollUnits(1);
   } else if (act === "cancel") {
     state.editing = false;
     state.entry = "";
@@ -896,6 +912,14 @@ function wizardKey(act) {
   if (state.wizard?.kind === "degree") return act === "enter" || act === "del" || act === "left" || act === "right" || act === "chs" || act.startsWith("poly-deg:") || act.startsWith("digit:");
   if (state.wizard?.kind === "roots") return act === "up" || act === "down" || act === "enter";
   return act === "chs" || act === "del" || act === "enter" || act === "left" || act === "right" || act === "eex" || act.startsWith("digit:");
+}
+
+function scrollUnits(direction) {
+  state.picker = false;
+  state.extra = false;
+  state.backToPicker = false;
+  shiftCategory(direction);
+  state.message = state.category;
 }
 
 function shiftCategory(direction) {

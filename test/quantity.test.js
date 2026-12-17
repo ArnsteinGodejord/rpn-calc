@@ -253,6 +253,11 @@ assert.equal(
 );
 assert.equal(formatQuantity(add(parseInput("2 s"), parseInput("3 s"))), "5 s");
 
+assert.equal(formatQuantity({ ...parseInput("1 ft3"), unit: "in^3" }, { mode: "decimal" }), "1728 in^3");
+assert.equal(formatQuantity({ ...parseInput("1 L"), unit: "cm^3" }, { mode: "decimal" }), "1000 cm^3");
+assert.equal(formatQuantity({ ...parseInput("1 gal"), unit: "in^3" }, { mode: "decimal" }), "231 in^3");
+assert.equal(formatQuantity(parseInput("2 m3"), { mode: "decimal" }), "2 m^3");
+assert.equal(mul(parseInput("4 ft^2"), parseInput("3 ft")).unit, "ft^3");
 assert.equal(formatQuantity({ ...parseInput("1 T/m3"), unit: "kg/m^3" }, { mode: "decimal" }), "1000 kg/m^3");
 assert.equal(formatQuantity(parseInput("1 t/m3"), { mode: "decimal" }), "1 t/m^3");
 assert.equal(formatQuantity(parseInput("9.81 kN/m3"), { mode: "decimal" }), "9.81 kN/m^3");

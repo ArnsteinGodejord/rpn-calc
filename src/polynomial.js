@@ -27,17 +27,19 @@ export function solvePolynomial(coeffs) {
 
 function quadratic(b, c) {
   const disc = b * b - 4 * c;
-  if (disc >= 0) {
-    const root = Math.sqrt(disc);
+  if (disc < 0) {
+    const root = Math.sqrt(-disc);
     return [
-      { re: (-b + root) / 2, im: 0 },
-      { re: (-b - root) / 2, im: 0 },
+      { re: -b / 2, im: root / 2 },
+      { re: -b / 2, im: -root / 2 },
     ];
   }
-  const root = Math.sqrt(-disc);
+  const root = Math.sqrt(disc);
+  const q = -0.5 * (b + (b < 0 ? -root : root));
+  if (q === 0) return [{ re: 0, im: 0 }, { re: -b, im: 0 }];
   return [
-    { re: -b / 2, im: root / 2 },
-    { re: -b / 2, im: -root / 2 },
+    { re: q, im: 0 },
+    { re: c / q, im: 0 },
   ];
 }
 
@@ -46,6 +48,11 @@ function laguerreAll(original) {
   const roots = [];
   let poly = original.map((coef) => ({ ...coef }));
   for (let k = 0; k < degree; k++) {
+    if (poly.length === 3 && poly.every((coef) => Math.abs(coef.im) < 1e-10)) {
+      const lead = poly[0].re || 1;
+      roots.push(...quadratic(poly[1].re / lead, poly[2].re / lead));
+      break;
+    }
     const start = { re: 0.4 * Math.cos(k), im: 0.9 * Math.sin(k + 0.7) };
     let root = laguerre(poly, start);
     root = newton(original, root);
@@ -140,9 +147,10 @@ function pevalReal(coeffs, z) {
 }
 
 function snap(z) {
-  const scale = 1 + Math.abs(z.re) + Math.abs(z.im);
-  if (Math.abs(z.im) < 1e-8 * scale) z.im = 0;
-  if (Math.abs(z.re) < 1e-8 * scale) z.re = 0;
+  const mag = Math.hypot(z.re, z.im);
+  if (mag === 0) return z;
+  if (Math.abs(z.im) <= 1e-9 * mag) z.im = 0;
+  if (Math.abs(z.re) <= 1e-9 * mag) z.re = 0;
   return z;
 }
 

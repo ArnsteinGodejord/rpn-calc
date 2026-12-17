@@ -53,5 +53,9 @@ check([1, 0, 0, 0, 1], [
   { re: s, im: -s },
 ]);
 assert.equal(solvePolynomial([0, 1, 1]).ok, false);
+const wide = solvePolynomial([1, -1e8, 1]);
+assert.equal(wide.ok, true);
+assert.ok(Math.abs(wide.roots[0].re * wide.roots[1].re - 1) < 1e-6);
+assert.ok(Math.abs(wide.roots[0].re) > 1e-12);
 
 console.log("polynomial tests passed");

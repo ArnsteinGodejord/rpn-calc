@@ -7,6 +7,7 @@ const SCALE_PA = 1 / IN_PER_M;
 
 const LENGTH = { l: 1, m: 0, t: 0 };
 const AREA = { l: 2, m: 0, t: 0 };
+const VOLUME = { l: 3, m: 0, t: 0 };
 const MASS = { l: 0, m: 1, t: 0 };
 const FORCE = { l: 1, m: 1, t: -2 };
 const PRESSURE = { l: -1, m: 1, t: -2 };
@@ -39,6 +40,14 @@ const UNITS = {
   "mi^2": spec("mi^2", AREA, (IN_PER_M * MILE_M) ** 2),
   acre: spec("acre", AREA, 43560 * 144),
   ha: spec("ha", AREA, 10000 * IN_PER_M ** 2),
+  "in^3": spec("in^3", VOLUME, 1),
+  "ft^3": spec("ft^3", VOLUME, 12 ** 3),
+  "yd^3": spec("yd^3", VOLUME, 36 ** 3),
+  "mm^3": spec("mm^3", VOLUME, (IN_PER_M / 1000) ** 3),
+  "cm^3": spec("cm^3", VOLUME, (IN_PER_M / 100) ** 3),
+  "m^3": spec("m^3", VOLUME, IN_PER_M ** 3),
+  L: spec("L", VOLUME, IN_PER_M ** 3 / 1000),
+  gal: spec("gal", VOLUME, 231),
   s: spec("s", TIME, 1),
   min: spec("min", TIME, 60),
   hr: spec("hr", TIME, 3600),
@@ -228,6 +237,37 @@ const ALIAS = {
   ha: "ha",
   hectare: "ha",
   hectares: "ha",
+  "ft^3": "ft^3",
+  "ft³": "ft^3",
+  "ft3": "ft^3",
+  "cu ft": "ft^3",
+  cuft: "ft^3",
+  "in^3": "in^3",
+  "in³": "in^3",
+  "in3": "in^3",
+  "cu in": "in^3",
+  "yd^3": "yd^3",
+  "yd³": "yd^3",
+  "yd3": "yd^3",
+  "cu yd": "yd^3",
+  "m^3": "m^3",
+  "m³": "m^3",
+  "m3": "m^3",
+  "cu m": "m^3",
+  "cm^3": "cm^3",
+  "cm³": "cm^3",
+  "cm3": "cm^3",
+  "mm^3": "mm^3",
+  "mm³": "mm^3",
+  "mm3": "mm^3",
+  l: "L",
+  liter: "L",
+  litre: "L",
+  liters: "L",
+  litres: "L",
+  gal: "gal",
+  gallon: "gal",
+  gallons: "gal",
   s: "s",
   sec: "s",
   second: "s",
@@ -280,6 +320,28 @@ ALIAS["min/miles"] = "min/mi";
 ALIAS["min/km"] = "min/km";
 
 const TOKEN_SOURCE = [
+  "ft\\^3",
+  "ft3",
+  "in\\^3",
+  "in3",
+  "yd\\^3",
+  "yd3",
+  "mm\\^3",
+  "mm3",
+  "cm\\^3",
+  "cm3",
+  "m\\^3",
+  "m3",
+  "cu ft",
+  "cu in",
+  "cu yd",
+  "cu m",
+  "liters?",
+  "litres?",
+  "liter",
+  "litre",
+  "gallons?",
+  "gallon",
   "ft\\^2",
   "in\\^2",
   "mm\\^2",
@@ -443,6 +505,7 @@ const TOKEN_SOURCE = [
   "kg",
   "mm",
   "pa",
+  "gal",
   "ha",
   "ft",
   "in",
@@ -453,6 +516,7 @@ const TOKEN_SOURCE = [
   "g",
   "tf",
   "t",
+  "l",
   "m",
   "'",
   '"',
@@ -511,7 +575,7 @@ export function mul(a, b) {
     return ok(a.value * b.value - imagOf(a) * imagOf(b), zeroDim(), null, a.value * imagOf(b) + imagOf(a) * b.value);
   }
   const dimension = addDim(a.dim, b.dim);
-  return ok(a.value * b.value, dimension, areaUnit(a, b, dimension) ?? keptUnit(a, b, dimension) ?? momentUnit(a, b, dimension) ?? forceUnit(a, b, dimension));
+  return ok(a.value * b.value, dimension, volumeUnit(a, b, dimension) ?? areaUnit(a, b, dimension) ?? keptUnit(a, b, dimension) ?? momentUnit(a, b, dimension) ?? forceUnit(a, b, dimension));
 }
 
 export function div(a, b) {
@@ -583,6 +647,7 @@ export function compatible(quantityDim, unitName) {
 export function unitRejectMessage(unitName) {
   const spec = UNITS[unitName];
   if (!spec) return "Unknown unit";
+  if (sameDim(spec.dim, VOLUME)) return "Not a volume";
   if (sameDim(spec.dim, AREA)) return "Not an area";
   if (sameDim(spec.dim, LENGTH)) return "Not a length";
   if (sameDim(spec.dim, FORCE)) return "Not a force";
@@ -878,6 +943,7 @@ function defaultLabel(dimension, system) {
   if (sameDim(dimension, PRESSURE)) return us ? "psi" : "kPa";
   if (sameDim(dimension, LINE)) return us ? "kip/ft" : "kN/m";
   if (sameDim(dimension, MASS)) return us ? "lb" : "kg";
+  if (sameDim(dimension, VOLUME)) return us ? "ft^3" : "m^3";
   if (sameDim(dimension, DENSITY)) return us ? "lb/ft^3" : "kg/m^3";
   if (sameDim(dimension, SPECWT)) return us ? "pcf" : "kN/m^3";
   if (sameDim(dimension, TIME)) return "s";
@@ -992,6 +1058,16 @@ function paceUnit(a, b, result) {
   const time = a.unit;
   if (time === "min" && length === "mi") return "min/mi";
   if (time === "min" && length === "km") return "min/km";
+  return null;
+}
+
+function volumeUnit(a, b, result) {
+  if (!sameDim(result, VOLUME)) return null;
+  const area = sameDim(a.dim, AREA) ? a : sameDim(b.dim, AREA) ? b : null;
+  const length = sameDim(a.dim, LENGTH) ? a : sameDim(b.dim, LENGTH) ? b : null;
+  if (!area || !length) return null;
+  const lengthName = length.unit === "ftin" ? "ft" : length.unit;
+  if (area.unit === `${lengthName}^2` && UNITS[`${lengthName}^3`]) return `${lengthName}^3`;
   return null;
 }
 
