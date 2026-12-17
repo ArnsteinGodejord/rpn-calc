@@ -253,6 +253,11 @@ assert.equal(
 );
 assert.equal(formatQuantity(add(parseInput("2 s"), parseInput("3 s"))), "5 s");
 
+assert.equal(formatQuantity({ ...parseInput("1 T/m3"), unit: "kg/m^3" }, { mode: "decimal" }), "1000 kg/m^3");
+assert.equal(formatQuantity(parseInput("1 t/m3"), { mode: "decimal" }), "1 t/m^3");
+assert.equal(formatQuantity(parseInput("9.81 kN/m3"), { mode: "decimal" }), "9.81 kN/m^3");
+assert.equal(parseInput("1 kN/m3").dim.l, -2);
+assert.equal(add(parseInput("1 t/m3"), parseInput("1 kN/m3")).ok, false);
 assert.equal(formatQuantity({ ...parseInput("1 acre"), unit: "ft^2" }, { mode: "decimal" }), "43560 ft^2");
 assert.equal(formatQuantity({ ...parseInput("1 ha"), unit: "m^2" }, { mode: "decimal" }), "10000 m^2");
 assert.equal(convertTarget("acre"), "acre");

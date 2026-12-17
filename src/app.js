@@ -18,8 +18,8 @@ import {
   sub,
   trig,
   unitRejectMessage,
-} from "./quantity.js?v=18";
-import { solvePolynomial } from "./polynomial.js?v=18";
+} from "./quantity.js?v=19";
+import { solvePolynomial } from "./polynomial.js?v=19";
 
 function menu(keys) {
   const row = keys.slice();
@@ -98,9 +98,16 @@ const MENUS = [
     { label: "g", act: "unit:g" },
   ]),
   menu([
-    { label: "lb/ft3", act: "unit:lb/ft^3" },
+    { label: "T/m3", act: "unit:t/m^3" },
     { label: "kg/m3", act: "unit:kg/m^3" },
     { label: "g/cm3", act: "unit:g/cm^3" },
+    { label: "lb/ft3", act: "unit:lb/ft^3" },
+    { label: "kN/m3", act: "unit:kN/m^3" },
+    { label: "pcf", act: "unit:pcf" },
+  ]),
+  menu([
+    { label: "N/m3", act: "unit:N/m^3" },
+    { label: "kip/ft3", act: "unit:kip/ft^3" },
   ]),
   menu([
     { label: "s", act: "unit:s" },
@@ -164,27 +171,29 @@ const PICKER = [
   ]),
   menu([
     { label: "Mass", act: "pick:9" },
-    { label: "Time", act: "pick:11" },
-    { label: "Speed", act: "pick:12" },
-    { label: "Accel", act: "pick:16" },
-    { label: "Pace", act: "pick:17" },
+    { label: "Time", act: "pick:12" },
+    { label: "Speed", act: "pick:13" },
+    { label: "Accel", act: "pick:17" },
+    { label: "Pace", act: "pick:18" },
     { label: "More", act: "pick:extra" },
   ]),
 ];
 
+const COEFF_LETTERS = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
+
 const APPS = [
   menu([
-    { label: "Quad", act: "poly:2" },
-    { label: "Cubic", act: "poly:3" },
-    { label: "Deg 4", act: "poly:4" },
-    { label: "Deg 5", act: "poly:5" },
-    { label: "Deg 6", act: "poly:6" },
-    { label: "Poly", act: "poly:0" },
+    { label: "Poly eq", act: "wiz-poly" },
+    { label: "CANCL", act: "wiz-cancel" },
   ]),
+  blankMenu(),
+];
+
+const POLY_DEGREE = [
+  menu([2, 3, 4, 5, 6, 7].map((degree) => ({ label: String(degree), act: `poly-deg:${degree}` }))),
   menu([
-    { label: "Deg 7", act: "poly:7" },
-    { label: "Deg 8", act: "poly:8" },
-    { label: "CANCL", act: "apps" },
+    { label: "8", act: "poly-deg:8" },
+    { label: "CANCL", act: "wiz-cancel" },
   ]),
 ];
 
@@ -269,7 +278,7 @@ const state = {
   menuPage: 0,
   extra: false,
   picker: false,
-  apps: false,
+  wizard: null,
   backToPicker: false,
   message: "",
   choose: null,
@@ -486,7 +495,17 @@ function visibleMenus() {
       blankMenu(),
     ];
   }
-  if (state.apps) return APPS;
+  if (state.wizard?.kind === "apps") return APPS;
+  if (state.wizard?.kind === "degree") return POLY_DEGREE;
+  if (state.wizard?.kind === "coeff") {
+    return [
+      menu([
+        { label: "BACK", act: "wiz-back" },
+        { label: "CANCL", act: "wiz-cancel" },
+      ]),
+      blankMenu(),
+    ];
+  }
   if (state.picker) return PICKER;
   if (state.extra) return EXTRA;
   const first = state.menuPage % MENUS.length;
@@ -614,7 +633,9 @@ function press(act) {
     return;
   }
 
-  if (act === "shift-left") {
+  if (state.wizard && !wizardKey(act)) {
+    state.message = state.wizard.kind === "degree" ? "Degree?" : state.wizard.kind === "coeff" ? coeffPrompt(state.wizard) : "Choose an app";
+  } else if (act === "shift-left") {
     state.shift = state.shift === "left" ? null : "left";
   } else if (act === "shift-right") {
     state.shift = state.shift === "right" ? null : "right";
@@ -623,18 +644,29 @@ function press(act) {
   } else if (act === "noop") {
     /* blank menu key */
   } else if (act === "apps") {
-    state.apps = !state.apps;
-    state.picker = false;
-    state.extra = false;
-    state.backToPicker = false;
-    state.message = state.apps ? "Highest power first. Quad uses 3 numbers. Poly uses the stack." : "";
+    if (state.wizard) closeWizard();
+    else openApps();
+  } else if (act === "wiz-cancel") {
+    closeWizard();
+  } else if (act === "wiz-back") {
+    wizardBack();
+  } else if (act === "wiz-poly") {
+    state.wizard = { kind: "degree" };
+    state.message = "Degree?";
+  } else if (act.startsWith("poly-deg:")) {
+    const degree = Number(act.slice("poly-deg:".length));
+    state.wizard = { kind: "coeff", degree, coeffs: [] };
+    state.entry = "";
+    state.cursor = 0;
+    state.editing = false;
+    state.message = coeffPrompt(state.wizard);
   } else if (act === "categories") {
-    state.apps = false;
+    closeWizard();
     state.picker = !state.picker;
     state.backToPicker = false;
     state.extra = false;
   } else if (act === "mode") {
-    state.apps = false;
+    closeWizard();
     state.choose = { mode: state.mode, denom: state.denom, unit: state.unit, system: state.system, angle: state.angle };
   } else if (act.startsWith("pick:")) {
     const target = act.slice("pick:".length);
@@ -646,8 +678,8 @@ function press(act) {
       state.menuPage = Number(target);
     }
   } else if (act === "next") {
-    if (state.apps || state.picker || state.extra) {
-      state.apps = false;
+    if (state.wizard || state.picker || state.extra) {
+      closeWizard();
       state.picker = false;
       state.extra = false;
       state.backToPicker = false;
@@ -656,7 +688,7 @@ function press(act) {
       state.menuPage = (state.menuPage + 1) % MENUS.length;
     }
   } else if (act === "prev") {
-    if (state.apps) state.apps = false;
+    if (state.wizard) wizardBack();
     else if (state.picker) state.picker = false;
     else if (state.backToPicker) {
       state.backToPicker = false;
@@ -669,7 +701,9 @@ function press(act) {
     state.entry = "";
     state.cursor = 0;
   } else if (act === "enter") {
-    enter();
+    if (state.wizard?.kind === "coeff") acceptCoefficient();
+    else if (state.wizard?.kind === "degree") acceptDegree();
+    else enter();
   } else if (act === "del") {
     backspace();
   } else if (act === "drop") {
@@ -679,7 +713,8 @@ function press(act) {
   } else if (act === "clear") {
     clearAll();
   } else if (act === "chs") {
-    changeSign();
+    if (state.wizard?.kind === "coeff" && !state.editing) insert("-");
+    else changeSign();
   } else if (act === "add") {
     operate(add);
   } else if (act === "sub") {
@@ -729,10 +764,12 @@ function press(act) {
     if (state.editing) state.cursor = Math.max(0, state.cursor - 1);
   } else if (act === "right") {
     if (state.editing) state.cursor = Math.min(state.entry.length, state.cursor + 1);
-  } else if (act.startsWith("poly:")) {
-    solveOnStack(Number(act.slice("poly:".length)));
   } else if (act.startsWith("digit:")) {
     insert(act.slice("digit:".length));
+  }
+
+  if (state.wizard && !state.message) {
+    state.message = state.wizard.kind === "degree" ? "Degree?" : state.wizard.kind === "coeff" ? coeffPrompt(state.wizard) : "Choose an app";
   }
 
   render();
@@ -776,34 +813,115 @@ function operate(fn) {
   state.stack.splice(0, 2, { value: result.value, imag: result.imag || 0, dim: result.dim, unit: result.unit ?? null });
 }
 
-function solveOnStack(degree) {
-  if (state.editing && !commitEntry()) return;
-  const count = degree === 0 ? state.stack.length : degree + 1;
-  if (count < 2) {
-    state.message = "Enter the coefficients, highest power first";
+function openApps() {
+  state.wizard = { kind: "apps" };
+  state.picker = false;
+  state.extra = false;
+  state.backToPicker = false;
+  state.entry = "";
+  state.cursor = 0;
+  state.editing = false;
+  state.message = "Choose an app";
+}
+
+function closeWizard() {
+  if (!state.wizard) return;
+  state.wizard = null;
+  state.entry = "";
+  state.cursor = 0;
+  state.editing = false;
+}
+
+function wizardBack() {
+  const wizard = state.wizard;
+  if (!wizard) return;
+  state.entry = "";
+  state.cursor = 0;
+  state.editing = false;
+  if (wizard.kind === "coeff" && wizard.coeffs.length) {
+    wizard.coeffs.pop();
+    state.message = coeffPrompt(wizard);
     return;
   }
-  if (state.stack.length < count) {
-    state.message = degree === 2 ? "Enter a, b, c" : degree === 3 ? "Enter a, b, c, d" : `Enter ${degree + 1} coefficients`;
+  if (wizard.kind === "coeff") {
+    state.wizard = { kind: "degree" };
+    state.message = "Degree?";
     return;
   }
-  const items = state.stack.slice(0, count).reverse();
-  if (items.some((item) => item.dim.l || item.dim.m || item.dim.t || Math.abs(item.imag || 0) > 1e-12)) {
+  if (wizard.kind === "degree") {
+    state.wizard = { kind: "apps" };
+    state.message = "Choose an app";
+    return;
+  }
+  closeWizard();
+}
+
+function wizardKey(act) {
+  if (act === "apps" || act === "prev" || act === "next" || act === "cancel" || act === "categories" || act === "mode" || act === "wiz-cancel" || act === "wiz-back" || act === "noop" || act === "dead") return true;
+  if (state.wizard?.kind === "apps") return act === "wiz-poly";
+  if (state.wizard?.kind === "degree") return act === "enter" || act === "del" || act === "left" || act === "right" || act === "chs" || act.startsWith("poly-deg:") || act.startsWith("digit:");
+  return act === "chs" || act === "del" || act === "enter" || act === "left" || act === "right" || act === "eex" || act.startsWith("digit:");
+}
+
+function acceptDegree() {
+  if (!state.editing) {
+    state.message = "Degree?";
+    return;
+  }
+  const parsed = parseInput(state.entry);
+  const degree = parsed.ok ? parsed.value : NaN;
+  if (!parsed.ok || parsed.dim.l || parsed.dim.m || parsed.dim.t || !Number.isInteger(degree) || degree < 2 || degree > 8) {
+    state.message = "Degree 2 to 8";
+    return;
+  }
+  state.entry = "";
+  state.cursor = 0;
+  state.editing = false;
+  state.wizard = { kind: "coeff", degree, coeffs: [] };
+  state.message = coeffPrompt(state.wizard);
+}
+
+function coeffPrompt(wizard) {
+  const letter = COEFF_LETTERS[wizard.coeffs.length] ?? "?";
+  if (wizard.degree === 2) return `Enter ${letter}    a x^2 + b x + c = 0`;
+  if (wizard.degree === 3) return `Enter ${letter}    a x^3 + b x^2 + c x + d = 0`;
+  return `Enter ${letter}    degree ${wizard.degree}`;
+}
+
+function acceptCoefficient() {
+  const wizard = state.wizard;
+  if (!state.editing) {
+    state.message = coeffPrompt(wizard);
+    return;
+  }
+  const parsed = parseInput(state.entry);
+  if (!parsed.ok) {
+    state.message = parsed.error;
+    return;
+  }
+  if (parsed.dim.l || parsed.dim.m || parsed.dim.t || Math.abs(parsed.imag || 0) > 1e-12) {
     state.message = "Coefficients must be plain numbers";
     return;
   }
-  const solved = solvePolynomial(items.map((item) => item.value));
+  wizard.coeffs.push(parsed.value);
+  state.entry = "";
+  state.cursor = 0;
+  state.editing = false;
+  if (wizard.coeffs.length <= wizard.degree) {
+    state.message = coeffPrompt(wizard);
+    return;
+  }
+  const solved = solvePolynomial(wizard.coeffs);
   if (!solved.ok) {
+    state.wizard = { kind: "degree" };
     state.message = solved.error;
     return;
   }
-  state.stack.splice(0, count, ...solved.roots.map((root) => ({
-    value: root.re,
-    imag: root.im,
-    dim: { l: 0, m: 0, t: 0 },
-    unit: null,
-  })));
-  state.apps = false;
+  for (let i = solved.roots.length - 1; i >= 0; i -= 1) {
+    const root = solved.roots[i];
+    state.stack.unshift({ value: root.re, imag: root.im, dim: { l: 0, m: 0, t: 0 }, unit: null });
+  }
+  state.wizard = null;
   state.message = solved.roots.length === 1 ? "1 root" : `${solved.roots.length} roots`;
 }
 

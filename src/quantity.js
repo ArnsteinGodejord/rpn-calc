@@ -13,6 +13,7 @@ const PRESSURE = { l: -1, m: 1, t: -2 };
 const LINE = { l: 0, m: 1, t: -2 };
 const MOMENT = { l: 2, m: 1, t: -2 };
 const DENSITY = { l: -3, m: 1, t: 0 };
+const SPECWT = { l: -2, m: 1, t: -2 };
 const TIME = { l: 0, m: 0, t: 1 };
 const SPEED = { l: 1, m: 0, t: -1 };
 const ACCEL = { l: 1, m: 0, t: -2 };
@@ -75,6 +76,11 @@ const UNITS = {
   "kg/m^3": spec("kg/m^3", DENSITY, 1 / IN_PER_M ** 3),
   "lb/ft^3": spec("lb/ft^3", DENSITY, KG_PER_LB / 12 ** 3),
   "g/cm^3": spec("g/cm^3", DENSITY, 1000 / IN_PER_M ** 3),
+  "t/m^3": spec("t/m^3", DENSITY, 1000 / IN_PER_M ** 3),
+  "kN/m^3": spec("kN/m^3", SPECWT, (SCALE_N * 1000) / IN_PER_M ** 3),
+  "N/m^3": spec("N/m^3", SPECWT, SCALE_N / IN_PER_M ** 3),
+  pcf: spec("pcf", SPECWT, SCALE_LBF / 12 ** 3),
+  "kip/ft^3": spec("kip/ft^3", SPECWT, (SCALE_LBF * 1000) / 12 ** 3),
 };
 
 const ALIAS = {
@@ -179,6 +185,19 @@ const ALIAS = {
   "lb/ft3": "lb/ft^3",
   "g/cm^3": "g/cm^3",
   "g/cm3": "g/cm^3",
+  "t/m^3": "t/m^3",
+  "t/m3": "t/m^3",
+  "kN/m^3": "kN/m^3",
+  "kn/m^3": "kN/m^3",
+  "kn/m3": "kN/m^3",
+  "N/m^3": "N/m^3",
+  "n/m^3": "N/m^3",
+  "n/m3": "N/m^3",
+  pcf: "pcf",
+  "lbf/ft^3": "pcf",
+  "lbf/ft3": "pcf",
+  "kip/ft^3": "kip/ft^3",
+  "kip/ft3": "kip/ft^3",
   km: "km",
   kilometer: "km",
   kilometers: "km",
@@ -386,10 +405,21 @@ const TOKEN_SOURCE = [
   "s",
   "kg/m\\^3",
   "kg/m3",
+  "t/m\\^3",
+  "t/m3",
   "lb/ft\\^3",
   "lb/ft3",
   "g/cm\\^3",
   "g/cm3",
+  "kip/ft\\^3",
+  "kip/ft3",
+  "lbf/ft\\^3",
+  "lbf/ft3",
+  "kn/m\\^3",
+  "kn/m3",
+  "n/m\\^3",
+  "n/m3",
+  "pcf",
   "kip/ft\\^2",
   "kip/ft2",
   "kips/ft",
@@ -561,6 +591,7 @@ export function unitRejectMessage(unitName) {
   if (sameDim(spec.dim, LINE)) return "Not a line load";
   if (sameDim(spec.dim, MASS)) return "Not a mass";
   if (sameDim(spec.dim, DENSITY)) return "Not a density";
+  if (sameDim(spec.dim, SPECWT)) return "Not a specific weight";
   if (sameDim(spec.dim, TIME)) return "Not a time";
   if (sameDim(spec.dim, SPEED)) return "Not a speed";
   if (sameDim(spec.dim, ACCEL)) return "Not an acceleration";
@@ -848,6 +879,7 @@ function defaultLabel(dimension, system) {
   if (sameDim(dimension, LINE)) return us ? "kip/ft" : "kN/m";
   if (sameDim(dimension, MASS)) return us ? "lb" : "kg";
   if (sameDim(dimension, DENSITY)) return us ? "lb/ft^3" : "kg/m^3";
+  if (sameDim(dimension, SPECWT)) return us ? "pcf" : "kN/m^3";
   if (sameDim(dimension, TIME)) return "s";
   if (sameDim(dimension, SPEED)) return us ? "ft/s" : "m/s";
   if (sameDim(dimension, ACCEL)) return us ? "ft/s^2" : "m/s^2";
