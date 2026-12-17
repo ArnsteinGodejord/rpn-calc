@@ -18,8 +18,8 @@ import {
   sub,
   trig,
   unitRejectMessage,
-} from "./quantity.js?v=19";
-import { solvePolynomial } from "./polynomial.js?v=19";
+} from "./quantity.js?v=20";
+import { solvePolynomial } from "./polynomial.js?v=20";
 
 function menu(keys) {
   const row = keys.slice();
@@ -27,156 +27,150 @@ function menu(keys) {
   return row;
 }
 
-const MENUS = [
-  menu([
-    { label: "ft", act: "unit:ft" },
-    { label: "in", act: "unit:in" },
-    { label: "m", act: "unit:m" },
-    { label: "mm", act: "unit:mm" },
-    { label: "ft-in", act: "unit:ftin" },
-    { label: "'", act: "foot" },
-  ]),
-  menu([
-    { label: '"', act: "inch" },
-    { label: "/", act: "slash" },
-    { label: "km", act: "unit:km" },
-    { label: "mi", act: "unit:mi" },
-    { label: "nmi", act: "unit:nmi" },
-  ]),
-  menu([
-    { label: "ft²", act: "unit:ft^2" },
-    { label: "in²", act: "unit:in^2" },
-    { label: "m²", act: "unit:m^2" },
-    { label: "mm²", act: "unit:mm^2" },
-    { label: "km²", act: "unit:km^2" },
-    { label: "acre", act: "unit:acre" },
-  ]),
-  menu([
-    { label: "ha", act: "unit:ha" },
-    { label: "mi²", act: "unit:mi^2" },
-  ]),
-  menu([
+const CATEGORIES = [
+  { label: "Length", rows: [
+    menu([
+      { label: "ft", act: "unit:ft" },
+      { label: "in", act: "unit:in" },
+      { label: "m", act: "unit:m" },
+      { label: "mm", act: "unit:mm" },
+      { label: "ft-in", act: "unit:ftin" },
+      { label: "'", act: "foot" },
+    ]),
+    menu([
+      { label: '"', act: "inch" },
+      { label: "/", act: "slash" },
+      { label: "km", act: "unit:km" },
+      { label: "mi", act: "unit:mi" },
+      { label: "nmi", act: "unit:nmi" },
+    ]),
+  ] },
+  { label: "Area", rows: [
+    menu([
+      { label: "ft²", act: "unit:ft^2" },
+      { label: "in²", act: "unit:in^2" },
+      { label: "m²", act: "unit:m^2" },
+      { label: "mm²", act: "unit:mm^2" },
+      { label: "km²", act: "unit:km^2" },
+      { label: "acre", act: "unit:acre" },
+    ]),
+    menu([
+      { label: "ha", act: "unit:ha" },
+      { label: "mi²", act: "unit:mi^2" },
+    ]),
+  ] },
+  { label: "Force", rows: [menu([
     { label: "lbf", act: "unit:lbf" },
     { label: "kip", act: "unit:kip" },
     { label: "kN", act: "unit:kN" },
     { label: "tf", act: "unit:tf" },
     { label: "N", act: "unit:N" },
     { label: "MN", act: "unit:MN" },
-  ]),
-  menu([
+  ])] },
+  { label: "Moment", rows: [menu([
     { label: "kip-ft", act: "unit:kip-ft" },
     { label: "kip-in", act: "unit:kip-in" },
     { label: "lbf-ft", act: "unit:lbf-ft" },
     { label: "lbf-in", act: "unit:lbf-in" },
     { label: "kNm", act: "unit:kNm" },
     { label: "MNm", act: "unit:MNm" },
-  ]),
-  menu([
-    { label: "psi", act: "unit:psi" },
-    { label: "ksi", act: "unit:ksi" },
-    { label: "kPa", act: "unit:kPa" },
-    { label: "MPa", act: "unit:MPa" },
-  ]),
-  menu([
-    { label: "psf", act: "unit:psf" },
-    { label: "ksf", act: "unit:ksf" },
-    { label: "Pa", act: "unit:Pa" },
-  ]),
-  menu([
+  ])] },
+  { label: "Press", rows: [
+    menu([
+      { label: "psi", act: "unit:psi" },
+      { label: "ksi", act: "unit:ksi" },
+      { label: "kPa", act: "unit:kPa" },
+      { label: "MPa", act: "unit:MPa" },
+    ]),
+    menu([
+      { label: "psf", act: "unit:psf" },
+      { label: "ksf", act: "unit:ksf" },
+      { label: "Pa", act: "unit:Pa" },
+    ]),
+  ] },
+  { label: "Load", rows: [menu([
     { label: "lb/ft", act: "unit:lb/ft" },
     { label: "kip/ft", act: "unit:kip/ft" },
     { label: "N/m", act: "unit:N/m" },
     { label: "kN/m", act: "unit:kN/m" },
     { label: "kN/ft", act: "unit:kN/ft" },
-  ]),
-  menu([
+  ])] },
+  { label: "Mass", rows: [menu([
     { label: "lb", act: "unit:lb" },
     { label: "t", act: "unit:t" },
     { label: "ton", act: "unit:ton" },
     { label: "lton", act: "unit:lton" },
     { label: "kg", act: "unit:kg" },
     { label: "g", act: "unit:g" },
-  ]),
-  menu([
+  ])] },
+  { label: "Dens", rows: [menu([
     { label: "T/m3", act: "unit:t/m^3" },
     { label: "kg/m3", act: "unit:kg/m^3" },
     { label: "g/cm3", act: "unit:g/cm^3" },
     { label: "lb/ft3", act: "unit:lb/ft^3" },
+  ])] },
+  { label: "Sp wt", rows: [menu([
     { label: "kN/m3", act: "unit:kN/m^3" },
-    { label: "pcf", act: "unit:pcf" },
-  ]),
-  menu([
     { label: "N/m3", act: "unit:N/m^3" },
+    { label: "pcf", act: "unit:pcf" },
     { label: "kip/ft3", act: "unit:kip/ft^3" },
-  ]),
-  menu([
+  ])] },
+  { label: "Time", rows: [menu([
     { label: "s", act: "unit:s" },
     { label: "min", act: "unit:min" },
     { label: "hr", act: "unit:hr" },
     { label: "d", act: "unit:d" },
     { label: ":", act: "colon" },
-  ]),
-  menu([
-    { label: "mph", act: "unit:mi/hr" },
-    { label: "ft/s", act: "unit:ft/s" },
-    { label: "km/h", act: "unit:km/hr" },
-    { label: "m/s", act: "unit:m/s" },
-    { label: "knot", act: "unit:knot" },
-  ]),
-  menu([
-    { label: "ft/min", act: "unit:ft/min" },
-    { label: "ft/hr", act: "unit:ft/hr" },
-    { label: "in/s", act: "unit:in/s" },
-    { label: "in/min", act: "unit:in/min" },
-    { label: "in/hr", act: "unit:in/hr" },
-    { label: "mi/min", act: "unit:mi/min" },
-  ]),
-  menu([
-    { label: "mi/s", act: "unit:mi/s" },
-    { label: "m/min", act: "unit:m/min" },
-    { label: "m/hr", act: "unit:m/hr" },
-    { label: "mm/s", act: "unit:mm/s" },
-    { label: "mm/min", act: "unit:mm/min" },
-    { label: "mm/hr", act: "unit:mm/hr" },
-  ]),
-  menu([
-    { label: "km/s", act: "unit:km/s" },
-    { label: "km/min", act: "unit:km/min" },
-    { label: "km/hr", act: "unit:km/hr" },
-  ]),
-  menu([
+  ])] },
+  { label: "Speed", rows: [
+    menu([
+      { label: "mph", act: "unit:mi/hr" },
+      { label: "ft/s", act: "unit:ft/s" },
+      { label: "km/h", act: "unit:km/hr" },
+      { label: "m/s", act: "unit:m/s" },
+      { label: "knot", act: "unit:knot" },
+    ]),
+    menu([
+      { label: "ft/min", act: "unit:ft/min" },
+      { label: "ft/hr", act: "unit:ft/hr" },
+      { label: "in/s", act: "unit:in/s" },
+      { label: "in/min", act: "unit:in/min" },
+      { label: "in/hr", act: "unit:in/hr" },
+      { label: "mi/min", act: "unit:mi/min" },
+    ]),
+    menu([
+      { label: "mi/s", act: "unit:mi/s" },
+      { label: "m/min", act: "unit:m/min" },
+      { label: "m/hr", act: "unit:m/hr" },
+      { label: "mm/s", act: "unit:mm/s" },
+      { label: "mm/min", act: "unit:mm/min" },
+      { label: "mm/hr", act: "unit:mm/hr" },
+    ]),
+    menu([
+      { label: "km/s", act: "unit:km/s" },
+      { label: "km/min", act: "unit:km/min" },
+      { label: "km/hr", act: "unit:km/hr" },
+    ]),
+  ] },
+  { label: "Accel", rows: [menu([
     { label: "ft/s2", act: "unit:ft/s^2" },
     { label: "m/s2", act: "unit:m/s^2" },
     { label: "g", act: "unit:g0" },
-  ]),
-  menu([
+  ])] },
+  { label: "Pace", rows: [menu([
     { label: "min/mi", act: "unit:min/mi" },
     { label: "min/km", act: "unit:min/km" },
-  ]),
-  menu([
+  ])] },
+  { label: "Tools", rows: [menu([
     { label: "SWAP", act: "swap" },
     { label: "FRAC", act: "display:fraction" },
     { label: "DEC", act: "display:decimal" },
-  ]),
+  ])] },
 ];
 
-const PICKER = [
-  menu([
-    { label: "Length", act: "pick:0" },
-    { label: "Area", act: "pick:2" },
-    { label: "Force", act: "pick:4" },
-    { label: "Moment", act: "pick:5" },
-    { label: "Press", act: "pick:6" },
-    { label: "Load", act: "pick:8" },
-  ]),
-  menu([
-    { label: "Mass", act: "pick:9" },
-    { label: "Time", act: "pick:12" },
-    { label: "Speed", act: "pick:13" },
-    { label: "Accel", act: "pick:17" },
-    { label: "Pace", act: "pick:18" },
-    { label: "More", act: "pick:extra" },
-  ]),
+const PICKER_PAGES = [
+  ["Length", "Area", "Force", "Moment", "Press", "Load", "Mass", "Dens", "Sp wt", "Time", "Speed", "Accel"],
+  ["Pace", "Tools", "More"],
 ];
 
 const COEFF_LETTERS = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
@@ -275,9 +269,11 @@ const state = {
   unit: "ftin",
   system: "us",
   angle: "deg",
-  menuPage: 0,
+  category: "Length",
+  categoryRow: 0,
   extra: false,
   picker: false,
+  pickerPage: 0,
   wizard: null,
   backToPicker: false,
   message: "",
@@ -330,7 +326,7 @@ function render() {
             <span class="shift-flag">${state.shift === "left" ? "LS" : state.shift === "right" ? "RS" : ""}</span>
             <button class="status" data-act="mode" aria-label="Settings"><b>${state.mode === "decimal" ? "DEC" : "FRAC"}</b> 1/${state.denom} ${unitLabel(state.unit)}</button>
           </div>
-          ${state.choose ? renderChoose() : renderStack()}
+          ${state.choose ? renderChoose() : state.wizard?.kind === "roots" ? renderRootVector() : renderStack()}
           <div class="message">${escapeHtml(state.message)}</div>
           ${state.choose ? "" : `<div class="command">${renderCommand()}</div>`}
         </div>
@@ -364,6 +360,8 @@ function render() {
       activateKey(button.dataset.act);
     });
   });
+  const marked = root.querySelector(".root-row.marked");
+  if (marked) marked.scrollIntoView({ block: "nearest" });
   const stack = root.querySelector(".stack");
   if (stack) stack.scrollTop = stack.scrollHeight;
 }
@@ -384,10 +382,23 @@ function renderStack() {
 }
 
 function renderCommand() {
-  if (!state.editing) return "";
+  const prefix = state.wizard?.kind === "coeff" ? `${COEFF_LETTERS[state.wizard.coeffs.length] || "a"} = ` : "";
+  if (!state.editing && !prefix) return "";
   const before = escapeHtml(state.entry.slice(0, state.cursor));
   const after = escapeHtml(state.entry.slice(state.cursor));
-  return `${before}<span class="caret"></span>${after}`;
+  return `${prefix}${before}<span class="caret"></span>${after}`;
+}
+
+function renderRootVector() {
+  const rows = state.wizard.roots.map((root, index) => {
+    const marked = index === state.wizard.mark ? " marked" : "";
+    return `<div class="root-row${marked}"><span class="v">${escapeHtml(formatRoot(root))}</span></div>`;
+  }).join("");
+  return `<div class="vector"><div class="bracket"></div><div class="vector-col">${rows}</div><div class="bracket right"></div></div>`;
+}
+
+function formatRoot(root) {
+  return formatQuantity({ value: root.re, imag: root.im || 0, dim: { l: 0, m: 0, t: 0 }, unit: null }, { mode: "decimal" });
 }
 
 function renderMenuKey(item) {
@@ -506,11 +517,24 @@ function visibleMenus() {
       blankMenu(),
     ];
   }
-  if (state.picker) return PICKER;
+  if (state.picker) return pickerMenus();
   if (state.extra) return EXTRA;
-  const first = state.menuPage % MENUS.length;
-  const second = (first + 1) % MENUS.length;
-  return [MENUS[first], MENUS[second]];
+  return categoryMenus();
+}
+
+function categoryByLabel(label) {
+  return CATEGORIES.find((item) => item.label === label) || CATEGORIES[0];
+}
+
+function categoryMenus() {
+  const rows = categoryByLabel(state.category).rows;
+  return [rows[state.categoryRow] || blankMenu(), rows[state.categoryRow + 1] || blankMenu()];
+}
+
+function pickerMenus() {
+  const names = PICKER_PAGES[state.pickerPage] || PICKER_PAGES[0];
+  const keys = names.map((name) => ({ label: name, act: name === "More" ? "pick:extra" : `pick:${name}` }));
+  return [menu(keys.slice(0, 6)), menu(keys.slice(6, 12))];
 }
 
 function unary(name) {
@@ -634,7 +658,7 @@ function press(act) {
   }
 
   if (state.wizard && !wizardKey(act)) {
-    state.message = state.wizard.kind === "degree" ? "Degree?" : state.wizard.kind === "coeff" ? coeffPrompt(state.wizard) : "Choose an app";
+    state.message = wizardMessage();
   } else if (act === "shift-left") {
     state.shift = state.shift === "left" ? null : "left";
   } else if (act === "shift-right") {
@@ -663,6 +687,7 @@ function press(act) {
   } else if (act === "categories") {
     closeWizard();
     state.picker = !state.picker;
+    state.pickerPage = 0;
     state.backToPicker = false;
     state.extra = false;
   } else if (act === "mode") {
@@ -675,33 +700,37 @@ function press(act) {
     if (target === "extra") state.extra = true;
     else {
       state.extra = false;
-      state.menuPage = Number(target);
+      state.category = target;
+      state.categoryRow = 0;
     }
   } else if (act === "next") {
-    if (state.wizard || state.picker || state.extra) {
-      closeWizard();
-      state.picker = false;
+    if (state.wizard) closeWizard();
+    else if (state.picker) state.pickerPage = (state.pickerPage + 1) % PICKER_PAGES.length;
+    else if (state.extra) {
       state.extra = false;
       state.backToPicker = false;
-    } else {
-      state.backToPicker = false;
-      state.menuPage = (state.menuPage + 1) % MENUS.length;
-    }
+    } else shiftCategory(1);
   } else if (act === "prev") {
     if (state.wizard) wizardBack();
-    else if (state.picker) state.picker = false;
-    else if (state.backToPicker) {
-      state.backToPicker = false;
-      state.extra = false;
-      state.picker = true;
+    else if (state.picker) {
+      if (state.pickerPage > 0) state.pickerPage -= 1;
+      else state.picker = false;
     } else if (state.extra) state.extra = false;
-    else state.menuPage = (state.menuPage - 1 + MENUS.length) % MENUS.length;
+    else if (state.backToPicker && state.categoryRow === 0) {
+      state.backToPicker = false;
+      state.picker = true;
+    } else shiftCategory(-1);
+  } else if (act === "up") {
+    if (state.wizard?.kind === "roots") moveRoot(-1);
+  } else if (act === "down") {
+    if (state.wizard?.kind === "roots") moveRoot(1);
   } else if (act === "cancel") {
     state.editing = false;
     state.entry = "";
     state.cursor = 0;
   } else if (act === "enter") {
-    if (state.wizard?.kind === "coeff") acceptCoefficient();
+    if (state.wizard?.kind === "roots") placeRoot();
+    else if (state.wizard?.kind === "coeff") acceptCoefficient();
     else if (state.wizard?.kind === "degree") acceptDegree();
     else enter();
   } else if (act === "del") {
@@ -768,9 +797,7 @@ function press(act) {
     insert(act.slice("digit:".length));
   }
 
-  if (state.wizard && !state.message) {
-    state.message = state.wizard.kind === "degree" ? "Degree?" : state.wizard.kind === "coeff" ? coeffPrompt(state.wizard) : "Choose an app";
-  }
+  if (state.wizard && !state.message) state.message = wizardMessage();
 
   render();
 }
@@ -843,7 +870,7 @@ function wizardBack() {
     state.message = coeffPrompt(wizard);
     return;
   }
-  if (wizard.kind === "coeff") {
+  if (wizard.kind === "roots" || wizard.kind === "coeff") {
     state.wizard = { kind: "degree" };
     state.message = "Degree?";
     return;
@@ -856,11 +883,51 @@ function wizardBack() {
   closeWizard();
 }
 
+function wizardMessage() {
+  if (state.wizard?.kind === "degree") return "Degree?";
+  if (state.wizard?.kind === "coeff") return coeffPrompt(state.wizard);
+  if (state.wizard?.kind === "roots") return "Up or down, then ENTER";
+  return "Choose an app";
+}
+
 function wizardKey(act) {
   if (act === "apps" || act === "prev" || act === "next" || act === "cancel" || act === "categories" || act === "mode" || act === "wiz-cancel" || act === "wiz-back" || act === "noop" || act === "dead") return true;
   if (state.wizard?.kind === "apps") return act === "wiz-poly";
   if (state.wizard?.kind === "degree") return act === "enter" || act === "del" || act === "left" || act === "right" || act === "chs" || act.startsWith("poly-deg:") || act.startsWith("digit:");
+  if (state.wizard?.kind === "roots") return act === "up" || act === "down" || act === "enter";
   return act === "chs" || act === "del" || act === "enter" || act === "left" || act === "right" || act === "eex" || act.startsWith("digit:");
+}
+
+function shiftCategory(direction) {
+  const cat = categoryByLabel(state.category);
+  const nextRow = state.categoryRow + direction * 2;
+  if (nextRow >= 0 && nextRow < cat.rows.length) {
+    state.categoryRow = nextRow;
+    return;
+  }
+  const index = CATEGORIES.findIndex((item) => item.label === cat.label);
+  const neighbor = CATEGORIES[(index + direction + CATEGORIES.length) % CATEGORIES.length];
+  state.category = neighbor.label;
+  state.categoryRow = direction < 0 && neighbor.rows.length > 2 ? neighbor.rows.length - (neighbor.rows.length % 2 || 2) : 0;
+  if (state.categoryRow >= neighbor.rows.length) state.categoryRow = 0;
+  state.backToPicker = false;
+}
+
+function moveRoot(delta) {
+  const wizard = state.wizard;
+  if (!wizard || wizard.kind !== "roots" || !wizard.roots.length) return;
+  wizard.mark = (wizard.mark + delta + wizard.roots.length) % wizard.roots.length;
+}
+
+function placeRoot() {
+  const wizard = state.wizard;
+  const root = wizard.roots[wizard.mark];
+  state.stack.unshift({ value: root.re, imag: root.im || 0, dim: { l: 0, m: 0, t: 0 }, unit: null });
+  state.wizard = null;
+  state.entry = "";
+  state.cursor = 0;
+  state.editing = false;
+  state.message = "";
 }
 
 function acceptDegree() {
@@ -882,10 +949,9 @@ function acceptDegree() {
 }
 
 function coeffPrompt(wizard) {
-  const letter = COEFF_LETTERS[wizard.coeffs.length] ?? "?";
-  if (wizard.degree === 2) return `Enter ${letter}    a x^2 + b x + c = 0`;
-  if (wizard.degree === 3) return `Enter ${letter}    a x^3 + b x^2 + c x + d = 0`;
-  return `Enter ${letter}    degree ${wizard.degree}`;
+  if (wizard.degree === 2) return "a x^2 + b x + c = 0";
+  if (wizard.degree === 3) return "a x^3 + b x^2 + c x + d = 0";
+  return `Degree ${wizard.degree}`;
 }
 
 function acceptCoefficient() {
@@ -917,12 +983,8 @@ function acceptCoefficient() {
     state.message = solved.error;
     return;
   }
-  for (let i = solved.roots.length - 1; i >= 0; i -= 1) {
-    const root = solved.roots[i];
-    state.stack.unshift({ value: root.re, imag: root.im, dim: { l: 0, m: 0, t: 0 }, unit: null });
-  }
-  state.wizard = null;
-  state.message = solved.roots.length === 1 ? "1 root" : `${solved.roots.length} roots`;
+  state.wizard = { kind: "roots", roots: solved.roots, mark: 0 };
+  state.message = "Up or down, then ENTER";
 }
 
 function backspace() {
@@ -934,6 +996,7 @@ function backspace() {
     if (!state.entry) state.editing = false;
     return;
   }
+  if (state.wizard) return;
   drop();
 }
 
