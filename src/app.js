@@ -18,7 +18,8 @@ import {
   sub,
   trig,
   unitRejectMessage,
-} from "./quantity.js?v=17";
+} from "./quantity.js?v=18";
+import { solvePolynomial } from "./polynomial.js?v=18";
 
 function menu(keys) {
   const row = keys.slice();
@@ -41,6 +42,18 @@ const MENUS = [
     { label: "km", act: "unit:km" },
     { label: "mi", act: "unit:mi" },
     { label: "nmi", act: "unit:nmi" },
+  ]),
+  menu([
+    { label: "ft²", act: "unit:ft^2" },
+    { label: "in²", act: "unit:in^2" },
+    { label: "m²", act: "unit:m^2" },
+    { label: "mm²", act: "unit:mm^2" },
+    { label: "km²", act: "unit:km^2" },
+    { label: "acre", act: "unit:acre" },
+  ]),
+  menu([
+    { label: "ha", act: "unit:ha" },
+    { label: "mi²", act: "unit:mi^2" },
   ]),
   menu([
     { label: "lbf", act: "unit:lbf" },
@@ -143,19 +156,35 @@ const MENUS = [
 const PICKER = [
   menu([
     { label: "Length", act: "pick:0" },
-    { label: "Force", act: "pick:2" },
-    { label: "Moment", act: "pick:3" },
-    { label: "Press", act: "pick:4" },
-    { label: "Load", act: "pick:6" },
-    { label: "Mass", act: "pick:7" },
+    { label: "Area", act: "pick:2" },
+    { label: "Force", act: "pick:4" },
+    { label: "Moment", act: "pick:5" },
+    { label: "Press", act: "pick:6" },
+    { label: "Load", act: "pick:8" },
   ]),
   menu([
-    { label: "Time", act: "pick:9" },
-    { label: "Speed", act: "pick:10" },
-    { label: "Accel", act: "pick:14" },
-    { label: "Pace", act: "pick:15" },
-    { label: "Tools", act: "pick:16" },
+    { label: "Mass", act: "pick:9" },
+    { label: "Time", act: "pick:11" },
+    { label: "Speed", act: "pick:12" },
+    { label: "Accel", act: "pick:16" },
+    { label: "Pace", act: "pick:17" },
     { label: "More", act: "pick:extra" },
+  ]),
+];
+
+const APPS = [
+  menu([
+    { label: "Quad", act: "poly:2" },
+    { label: "Cubic", act: "poly:3" },
+    { label: "Deg 4", act: "poly:4" },
+    { label: "Deg 5", act: "poly:5" },
+    { label: "Deg 6", act: "poly:6" },
+    { label: "Poly", act: "poly:0" },
+  ]),
+  menu([
+    { label: "Deg 7", act: "poly:7" },
+    { label: "Deg 8", act: "poly:8" },
+    { label: "CANCL", act: "apps" },
   ]),
 ];
 
@@ -240,6 +269,7 @@ const state = {
   menuPage: 0,
   extra: false,
   picker: false,
+  apps: false,
   backToPicker: false,
   message: "",
   choose: null,
@@ -298,7 +328,7 @@ function render() {
       </div>
       <div class="menus">${renderMenus()}</div>
       <div class="nav">
-        ${navKey("dead", "APPS")}
+        ${navKey("apps", "APP")}
         ${navKey("mode", "MODE")}
         ${navKey("dead", "TOOL")}
         ${navKey("up", "▲", "up")}
@@ -456,6 +486,7 @@ function visibleMenus() {
       blankMenu(),
     ];
   }
+  if (state.apps) return APPS;
   if (state.picker) return PICKER;
   if (state.extra) return EXTRA;
   const first = state.menuPage % MENUS.length;
@@ -470,6 +501,10 @@ function unary(name) {
     return;
   }
   const item = state.stack[0];
+  if (Math.abs(item.imag || 0) > 1e-12) {
+    state.message = "Real numbers only";
+    return;
+  }
   let result;
   if (name === "sqrt") result = squareRoot(item);
   else if (name === "square") result = raise(item, { value: 2, dim: { l: 0, m: 0, t: 0 } });
@@ -484,7 +519,7 @@ function unary(name) {
     state.message = result.error;
     return;
   }
-  state.stack[0] = { value: result.value, dim: result.dim, unit: result.unit ?? null };
+  state.stack[0] = { value: result.value, imag: result.imag || 0, dim: result.dim, unit: result.unit ?? null };
 }
 
 let lastKeyAt = 0;
@@ -587,11 +622,19 @@ function press(act) {
     state.message = "Not yet";
   } else if (act === "noop") {
     /* blank menu key */
+  } else if (act === "apps") {
+    state.apps = !state.apps;
+    state.picker = false;
+    state.extra = false;
+    state.backToPicker = false;
+    state.message = state.apps ? "Highest power first. Quad uses 3 numbers. Poly uses the stack." : "";
   } else if (act === "categories") {
+    state.apps = false;
     state.picker = !state.picker;
     state.backToPicker = false;
     state.extra = false;
   } else if (act === "mode") {
+    state.apps = false;
     state.choose = { mode: state.mode, denom: state.denom, unit: state.unit, system: state.system, angle: state.angle };
   } else if (act.startsWith("pick:")) {
     const target = act.slice("pick:".length);
@@ -603,7 +646,8 @@ function press(act) {
       state.menuPage = Number(target);
     }
   } else if (act === "next") {
-    if (state.picker || state.extra) {
+    if (state.apps || state.picker || state.extra) {
+      state.apps = false;
       state.picker = false;
       state.extra = false;
       state.backToPicker = false;
@@ -612,7 +656,8 @@ function press(act) {
       state.menuPage = (state.menuPage + 1) % MENUS.length;
     }
   } else if (act === "prev") {
-    if (state.picker) state.picker = false;
+    if (state.apps) state.apps = false;
+    else if (state.picker) state.picker = false;
     else if (state.backToPicker) {
       state.backToPicker = false;
       state.extra = false;
@@ -684,6 +729,8 @@ function press(act) {
     if (state.editing) state.cursor = Math.max(0, state.cursor - 1);
   } else if (act === "right") {
     if (state.editing) state.cursor = Math.min(state.entry.length, state.cursor + 1);
+  } else if (act.startsWith("poly:")) {
+    solveOnStack(Number(act.slice("poly:".length)));
   } else if (act.startsWith("digit:")) {
     insert(act.slice("digit:".length));
   }
@@ -706,7 +753,7 @@ function commitEntry() {
     state.message = parsed.error;
     return false;
   }
-  state.stack.unshift({ value: parsed.value, dim: parsed.dim, unit: parsed.unit ?? null });
+  state.stack.unshift({ value: parsed.value, imag: parsed.imag || 0, dim: parsed.dim, unit: parsed.unit ?? null });
   state.entry = "";
   state.cursor = 0;
   state.editing = false;
@@ -726,7 +773,38 @@ function operate(fn) {
     state.message = result.error;
     return;
   }
-  state.stack.splice(0, 2, { value: result.value, dim: result.dim, unit: result.unit ?? null });
+  state.stack.splice(0, 2, { value: result.value, imag: result.imag || 0, dim: result.dim, unit: result.unit ?? null });
+}
+
+function solveOnStack(degree) {
+  if (state.editing && !commitEntry()) return;
+  const count = degree === 0 ? state.stack.length : degree + 1;
+  if (count < 2) {
+    state.message = "Enter the coefficients, highest power first";
+    return;
+  }
+  if (state.stack.length < count) {
+    state.message = degree === 2 ? "Enter a, b, c" : degree === 3 ? "Enter a, b, c, d" : `Enter ${degree + 1} coefficients`;
+    return;
+  }
+  const items = state.stack.slice(0, count).reverse();
+  if (items.some((item) => item.dim.l || item.dim.m || item.dim.t || Math.abs(item.imag || 0) > 1e-12)) {
+    state.message = "Coefficients must be plain numbers";
+    return;
+  }
+  const solved = solvePolynomial(items.map((item) => item.value));
+  if (!solved.ok) {
+    state.message = solved.error;
+    return;
+  }
+  state.stack.splice(0, count, ...solved.roots.map((root) => ({
+    value: root.re,
+    imag: root.im,
+    dim: { l: 0, m: 0, t: 0 },
+    unit: null,
+  })));
+  state.apps = false;
+  state.message = solved.roots.length === 1 ? "1 root" : `${solved.roots.length} roots`;
 }
 
 function backspace() {
@@ -867,7 +945,7 @@ function changeSign() {
     insert("-");
     return;
   }
-  state.stack[0] = { ...state.stack[0], value: -state.stack[0].value };
+  state.stack[0] = { ...state.stack[0], value: -state.stack[0].value, imag: -(state.stack[0].imag || 0) };
 }
 
 function insert(character) {

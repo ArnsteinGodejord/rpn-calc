@@ -253,6 +253,18 @@ assert.equal(
 );
 assert.equal(formatQuantity(add(parseInput("2 s"), parseInput("3 s"))), "5 s");
 
+assert.equal(formatQuantity({ ...parseInput("1 acre"), unit: "ft^2" }, { mode: "decimal" }), "43560 ft^2");
+assert.equal(formatQuantity({ ...parseInput("1 ha"), unit: "m^2" }, { mode: "decimal" }), "10000 m^2");
+assert.equal(convertTarget("acre"), "acre");
+assert.equal(convertTarget("ft^2"), "ft^2");
+assert.equal(mul(parseInput("5 ft"), parseInput("4 ft")).unit, "ft^2");
+assert.equal(formatQuantity({ value: 0, imag: 1, dim: ZERO }), "1i");
+assert.equal(formatQuantity({ value: 2, imag: -3, dim: ZERO }), "2 \u2212 3i");
+const complex = mul({ value: 0, imag: 1, dim: ZERO }, { value: 0, imag: 1, dim: ZERO });
+assert.equal(complex.ok, true);
+assert.ok(Math.abs(complex.value + 1) < 1e-12);
+assert.ok(Math.abs(complex.imag) < 1e-12);
+
 console.log("quantity tests passed");
 
 function near(text, expected) {

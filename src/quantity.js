@@ -6,6 +6,7 @@ const SCALE_LBF = SCALE_N * N_PER_LBF;
 const SCALE_PA = 1 / IN_PER_M;
 
 const LENGTH = { l: 1, m: 0, t: 0 };
+const AREA = { l: 2, m: 0, t: 0 };
 const MASS = { l: 0, m: 1, t: 0 };
 const FORCE = { l: 1, m: 1, t: -2 };
 const PRESSURE = { l: -1, m: 1, t: -2 };
@@ -29,6 +30,14 @@ const UNITS = {
   km: spec("km", LENGTH, IN_PER_M * 1000),
   mi: spec("mi", LENGTH, IN_PER_M * MILE_M),
   nmi: spec("nmi", LENGTH, IN_PER_M * NMI_M),
+  "ft^2": spec("ft^2", AREA, 144),
+  "in^2": spec("in^2", AREA, 1),
+  "m^2": spec("m^2", AREA, IN_PER_M ** 2),
+  "mm^2": spec("mm^2", AREA, (IN_PER_M / 1000) ** 2),
+  "km^2": spec("km^2", AREA, (IN_PER_M * 1000) ** 2),
+  "mi^2": spec("mi^2", AREA, (IN_PER_M * MILE_M) ** 2),
+  acre: spec("acre", AREA, 43560 * 144),
+  ha: spec("ha", AREA, 10000 * IN_PER_M ** 2),
   s: spec("s", TIME, 1),
   min: spec("min", TIME, 60),
   hr: spec("hr", TIME, 3600),
@@ -179,6 +188,27 @@ const ALIAS = {
   mile: "mi",
   miles: "mi",
   nmi: "nmi",
+  "ft^2": "ft^2",
+  "ft²": "ft^2",
+  "sq ft": "ft^2",
+  "sqft": "ft^2",
+  "in^2": "in^2",
+  "in²": "in^2",
+  "sq in": "in^2",
+  "m^2": "m^2",
+  "m²": "m^2",
+  "sq m": "m^2",
+  "mm^2": "mm^2",
+  "mm²": "mm^2",
+  "km^2": "km^2",
+  "km²": "km^2",
+  "mi^2": "mi^2",
+  "mi²": "mi^2",
+  acre: "acre",
+  acres: "acre",
+  ha: "ha",
+  hectare: "ha",
+  hectares: "ha",
   s: "s",
   sec: "s",
   second: "s",
@@ -231,6 +261,18 @@ ALIAS["min/miles"] = "min/mi";
 ALIAS["min/km"] = "min/km";
 
 const TOKEN_SOURCE = [
+  "ft\\^2",
+  "in\\^2",
+  "mm\\^2",
+  "km\\^2",
+  "mi\\^2",
+  "m\\^2",
+  "sq ft",
+  "sq in",
+  "sq m",
+  "hectares?",
+  "hectare",
+  "acres?",
   "kip-ft",
   "kip ft",
   "kipft",
@@ -371,6 +413,7 @@ const TOKEN_SOURCE = [
   "kg",
   "mm",
   "pa",
+  "ha",
   "ft",
   "in",
   "lb",
@@ -419,27 +462,42 @@ export function parseInput(raw) {
 }
 
 export function add(a, b) {
+  const complex = complexResult(a, b, (left, right) => left + right, (left, right) => left + right);
+  if (complex) return complex;
   if (!sameDim(a.dim, b.dim)) return fail("Those units cannot be added");
   return ok(a.value + b.value, a.dim, keptUnit(a, b, a.dim));
 }
 
 export function sub(a, b) {
+  const complex = complexResult(a, b, (left, right) => left - right, (left, right) => left - right);
+  if (complex) return complex;
   if (!sameDim(a.dim, b.dim)) return fail("Those units cannot be subtracted");
   return ok(a.value - b.value, a.dim, keptUnit(a, b, a.dim));
 }
 
 export function mul(a, b) {
+  if (hasImag(a) || hasImag(b)) {
+    if (!isZeroDim(a.dim) || !isZeroDim(b.dim)) return fail("Complex numbers have no unit");
+    return ok(a.value * b.value - imagOf(a) * imagOf(b), zeroDim(), null, a.value * imagOf(b) + imagOf(a) * b.value);
+  }
   const dimension = addDim(a.dim, b.dim);
-  return ok(a.value * b.value, dimension, keptUnit(a, b, dimension) ?? momentUnit(a, b, dimension) ?? forceUnit(a, b, dimension));
+  return ok(a.value * b.value, dimension, areaUnit(a, b, dimension) ?? keptUnit(a, b, dimension) ?? momentUnit(a, b, dimension) ?? forceUnit(a, b, dimension));
 }
 
 export function div(a, b) {
+  if (hasImag(a) || hasImag(b)) {
+    if (!isZeroDim(a.dim) || !isZeroDim(b.dim)) return fail("Complex numbers have no unit");
+    const den = b.value * b.value + imagOf(b) * imagOf(b);
+    if (den === 0) return fail("Divide by zero");
+    return ok((a.value * b.value + imagOf(a) * imagOf(b)) / den, zeroDim(), null, (imagOf(a) * b.value - a.value * imagOf(b)) / den);
+  }
   if (b.value === 0) return fail("Divide by zero");
   const dimension = subDim(a.dim, b.dim);
   return ok(a.value / b.value, dimension, keptUnit(a, b, dimension) ?? lineLoadUnit(a, b, dimension) ?? momentUnit(a, b, dimension) ?? forceUnit(a, b, dimension) ?? speedUnit(a, b, dimension) ?? accelUnit(a, b, dimension) ?? paceUnit(a, b, dimension));
 }
 
 export function formatQuantity(quantity, options = {}) {
+  if (Math.abs(quantity.imag || 0) > 1e-8) return formatComplex(quantity.value, quantity.imag);
   const denom = options.denom ?? 16;
   const mode = options.mode ?? "fraction";
   const display = options.unit ?? "ftin";
@@ -495,6 +553,7 @@ export function compatible(quantityDim, unitName) {
 export function unitRejectMessage(unitName) {
   const spec = UNITS[unitName];
   if (!spec) return "Unknown unit";
+  if (sameDim(spec.dim, AREA)) return "Not an area";
   if (sameDim(spec.dim, LENGTH)) return "Not a length";
   if (sameDim(spec.dim, FORCE)) return "Not a force";
   if (sameDim(spec.dim, MOMENT)) return "Not a moment";
@@ -648,6 +707,14 @@ function formatLengthDecimal(inches) {
   if (inchPart > 1e-8) parts.push(`${trimNumber(inchPart)}"`);
   if (!parts.length) return `${negative ? "\u2212" : ""}0"`;
   return `${negative ? "\u2212" : ""}${parts.join(" ")}`;
+}
+
+function formatComplex(re, im) {
+  const real = Math.abs(re) < 1e-8 ? 0 : re;
+  const imag = Math.abs(im) < 1e-8 ? 0 : im;
+  const imagText = `${trimNumber(Math.abs(imag))}i`;
+  if (real === 0) return imag < 0 ? `\u2212${imagText}` : imagText;
+  return `${formatPlain(real)} ${imag < 0 ? "\u2212" : "+"} ${imagText}`;
 }
 
 function formatPlain(value) {
@@ -896,6 +963,15 @@ function paceUnit(a, b, result) {
   return null;
 }
 
+function areaUnit(a, b, result) {
+  if (!sameDim(result, AREA) || !isLength1(a.dim) || !isLength1(b.dim)) return null;
+  const left = a.unit === "ftin" ? "ft" : a.unit;
+  const right = b.unit === "ftin" ? "ft" : b.unit;
+  if (!left || left !== right) return null;
+  const name = `${left}^2`;
+  return UNITS[name] ? name : null;
+}
+
 function keptUnit(a, b, result) {
   if (isZeroDim(result)) return null;
   if (sameDim(result, TIME) && sameDim(a.dim, TIME) && sameDim(b.dim, TIME) && a.unit !== b.unit) return "hms";
@@ -953,12 +1029,13 @@ export function raise(y, x) {
 }
 
 export function squareRoot(quantity) {
+  if (hasImag(quantity)) return fail("Real numbers only");
   if (quantity.value < 0) return fail("Undefined");
   for (const key of ["l", "m", "t"]) {
     if (quantity.dim[key] % 2 !== 0) return fail("Needs a square");
   }
   const dim = { l: quantity.dim.l / 2, m: quantity.dim.m / 2, t: quantity.dim.t / 2 };
-  return ok(Math.sqrt(quantity.value), dim, isZeroDim(dim) ? null : quantity.unit ?? null);
+  return ok(Math.sqrt(quantity.value), dim, isZeroDim(dim) ? null : fittedUnit(quantity.unit, dim));
 }
 
 export function reciprocal(quantity) {
@@ -1021,8 +1098,35 @@ function nearRightAngle(degrees) {
   return Math.abs(wrapped - 90) < 1e-8;
 }
 
-function ok(value, dimension, unit = null) {
-  return { ok: true, value, dim: dimension, unit };
+function imagOf(quantity) {
+  return Number.isFinite(quantity.imag) ? quantity.imag : 0;
+}
+
+function hasImag(quantity) {
+  return Math.abs(imagOf(quantity)) > 1e-12;
+}
+
+function zeroDim() {
+  return { l: 0, m: 0, t: 0 };
+}
+
+function complexResult(a, b, reals, imags) {
+  if (!hasImag(a) && !hasImag(b)) return null;
+  if (!isZeroDim(a.dim) || !isZeroDim(b.dim)) return fail("Complex numbers have no unit");
+  return ok(reals(a.value, b.value), zeroDim(), null, imags(imagOf(a), imagOf(b)));
+}
+
+function fittedUnit(unit, dim) {
+  if (unit && UNITS[unit] && displayPower(dim, UNITS[unit].dim) != null) return unit;
+  if (typeof unit === "string" && unit.endsWith("^2") && sameDim(dim, LENGTH)) {
+    const base = unit.slice(0, -2);
+    if (UNITS[base] && sameDim(UNITS[base].dim, LENGTH)) return base;
+  }
+  return null;
+}
+
+function ok(value, dimension, unit = null, imag = 0) {
+  return { ok: true, value, imag, dim: dimension, unit };
 }
 
 function fail(error) {
