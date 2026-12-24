@@ -18,8 +18,8 @@ import {
   sub,
   trig,
   unitRejectMessage,
-} from "./quantity.js?v=23";
-import { solvePolynomial } from "./polynomial.js?v=23";
+} from "./quantity.js?v=24";
+import { solvePolynomial } from "./polynomial.js?v=24";
 
 const VISIBLE_ROOTS = 3;
 
@@ -301,6 +301,7 @@ const root = document.querySelector("#app");
 loadSettings();
 render();
 window.addEventListener("keydown", onKeyDown);
+window.addEventListener("pointerup", finishBuzz);
 
 function loadSettings() {
   try {
@@ -593,17 +594,25 @@ function unary(name) {
 }
 
 let lastKeyAt = 0;
+let pendingBuzz = false;
 
 function activateKey(act) {
   const now = performance.now();
   if (now - lastKeyAt < 40) return;
   lastKeyAt = now;
-  vibrate();
+  pendingBuzz = !vibrate();
   press(act);
 }
 
 function vibrate() {
-  if (navigator.vibrate) navigator.vibrate(35);
+  if (!navigator.vibrate) return false;
+  return navigator.vibrate(30) !== false;
+}
+
+function finishBuzz() {
+  if (!pendingBuzz) return;
+  pendingBuzz = false;
+  vibrate();
 }
 
 function press(act) {
