@@ -18,8 +18,8 @@ import {
   sub,
   trig,
   unitRejectMessage,
-} from "./quantity.js?v=24";
-import { solvePolynomial } from "./polynomial.js?v=24";
+} from "./quantity.js?v=25";
+import { solvePolynomial } from "./polynomial.js?v=25";
 
 const VISIBLE_ROOTS = 3;
 
@@ -36,11 +36,11 @@ const CATEGORIES = [
       { label: "in", act: "unit:in" },
       { label: "m", act: "unit:m" },
       { label: "mm", act: "unit:mm" },
-      { label: "ft-in", act: "unit:ftin" },
       { label: "'", act: "foot" },
+      { label: '"', act: "inch" },
     ]),
     menu([
-      { label: '"', act: "inch" },
+      { label: "ft-in", act: "unit:ftin" },
       { label: "/", act: "slash" },
       { label: "km", act: "unit:km" },
       { label: "mi", act: "unit:mi" },
