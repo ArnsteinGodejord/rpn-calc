@@ -18,8 +18,8 @@ import {
   sub,
   trig,
   unitRejectMessage,
-} from "./quantity.js?v=22";
-import { solvePolynomial } from "./polynomial.js?v=22";
+} from "./quantity.js?v=23";
+import { solvePolynomial } from "./polynomial.js?v=23";
 
 const VISIBLE_ROOTS = 3;
 
@@ -603,7 +603,7 @@ function activateKey(act) {
 }
 
 function vibrate() {
-  if (navigator.vibrate) navigator.vibrate(25);
+  if (navigator.vibrate) navigator.vibrate(35);
 }
 
 function press(act) {
