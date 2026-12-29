@@ -630,6 +630,7 @@ export function hasTrailingUnit(text) {
 }
 
 export function convertTarget(token) {
+  if (token === "hms") return "hms";
   if (token === "'" || token === "ftin" || token === "ft-in") return "ftin";
   if (token === '"') return "in";
   const name = canonicalUnit(token);
@@ -639,12 +640,14 @@ export function convertTarget(token) {
 }
 
 export function compatible(quantityDim, unitName) {
+  if (unitName === "hms") return isTime1(quantityDim);
   const spec = UNITS[unitName];
   if (!spec || !quantityDim) return false;
   return displayPower(quantityDim, spec.dim) != null;
 }
 
 export function unitRejectMessage(unitName) {
+  if (unitName === "hms") return "Not a time";
   const spec = UNITS[unitName];
   if (!spec) return "Unknown unit";
   if (sameDim(spec.dim, VOLUME)) return "Not a volume";

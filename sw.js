@@ -1,4 +1,4 @@
-const CACHE = "rpn-v25";
+const CACHE = "rpn-v26";
 const ASSETS = [
   "./",
   "./index.html",
@@ -6,10 +6,10 @@ const ASSETS = [
   "./icon-180.png",
   "./icon-192.png",
   "./icon-512.png",
-  "./src/styles.css?v=25",
-  "./src/app.js?v=25",
-  "./src/quantity.js?v=25",
-  "./src/polynomial.js?v=25",
+  "./src/styles.css?v=26",
+  "./src/app.js?v=26",
+  "./src/quantity.js?v=26",
+  "./src/polynomial.js?v=26",
 ];
 
 self.addEventListener("install", (event) => {

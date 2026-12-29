@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { add, convertTarget, div, exponential, formatQuantity, logarithm, mul, parseInput, raise, reciprocal, squareRoot, sub, trig } from "../src/quantity.js";
+import { add, compatible, convertTarget, div, exponential, formatQuantity, logarithm, mul, parseInput, raise, reciprocal, squareRoot, sub, trig } from "../src/quantity.js";
 
 const L = (l) => ({ l, m: 0, t: 0 });
 const ZERO = { l: 0, m: 0, t: 0 };
@@ -252,6 +252,12 @@ assert.equal(
   "12 d 3:04:03.12",
 );
 assert.equal(formatQuantity(add(parseInput("2 s"), parseInput("3 s"))), "5 s");
+assert.equal(convertTarget("hms"), "hms");
+assert.equal(compatible(parseInput("3 hr").dim, "hms"), true);
+assert.equal(compatible(parseInput("3 ft").dim, "hms"), false);
+assert.equal(formatQuantity({ ...parseInput("1.5 d"), unit: "hms" }), "1 d 12:00:00");
+assert.equal(formatQuantity({ ...parseInput("12 d 3:04:03.12"), unit: "hr", }, { mode: "decimal" }).endsWith(" hr"), true);
+assert.equal(formatQuantity({ ...parseInput("12 d 3:04:03.12"), unit: "hms" }), "12 d 3:04:03.12");
 
 assert.equal(formatQuantity({ ...parseInput("1 ft3"), unit: "in^3" }, { mode: "decimal" }), "1728 in^3");
 assert.equal(formatQuantity({ ...parseInput("1 L"), unit: "cm^3" }, { mode: "decimal" }), "1000 cm^3");
