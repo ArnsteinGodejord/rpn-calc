@@ -258,6 +258,9 @@ assert.equal(compatible(parseInput("3 ft").dim, "hms"), false);
 assert.equal(formatQuantity({ ...parseInput("1.5 d"), unit: "hms" }), "1 d 12:00:00");
 assert.equal(formatQuantity({ ...parseInput("12 d 3:04:03.12"), unit: "hr", }, { mode: "decimal" }).endsWith(" hr"), true);
 assert.equal(formatQuantity({ ...parseInput("12 d 3:04:03.12"), unit: "hms" }), "12 d 3:04:03.12");
+assert.equal(convertTarget("clock"), "clock");
+assert.equal(formatQuantity({ ...parseInput("1.5 d"), unit: "clock" }), "36:00:00");
+assert.equal(formatQuantity({ ...parseInput("12 d 3:04:03.12"), unit: "clock" }), "291:04:03.12");
 
 assert.equal(formatQuantity({ ...parseInput("1 ft3"), unit: "in^3" }, { mode: "decimal" }), "1728 in^3");
 assert.equal(formatQuantity({ ...parseInput("1 L"), unit: "cm^3" }, { mode: "decimal" }), "1000 cm^3");

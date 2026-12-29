@@ -18,8 +18,8 @@ import {
   sub,
   trig,
   unitRejectMessage,
-} from "./quantity.js?v=26";
-import { solvePolynomial } from "./polynomial.js?v=26";
+} from "./quantity.js?v=27";
+import { solvePolynomial } from "./polynomial.js?v=27";
 
 const VISIBLE_ROOTS = 3;
 
@@ -138,6 +138,9 @@ const CATEGORIES = [
     { label: "d", act: "unit:d" },
     { label: ":", act: "colon" },
     { label: "hms", act: "hms" },
+  ]),
+  menu([
+    { label: "h:m:s", act: "clock" },
   ])] },
   { label: "Speed", rows: [
     menu([
@@ -825,7 +828,9 @@ function press(act) {
   } else if (act === "slash") {
     insert("/");
   } else if (act === "hms") {
-    showClock();
+    showClock("hms");
+  } else if (act === "clock") {
+    showClock("clock");
   } else if (act === "colon") {
     insert(":");
   } else if (act === "space") {
@@ -1138,12 +1143,12 @@ function hasOpenFeet(text) {
   return /(?:\d\s*'|\b(?:ft|feet|foot)\b)/i.test(text) && !text.includes('"') && !/\bin\b/i.test(text);
 }
 
-function showClock() {
+function showClock(unit) {
   if (state.editing) {
     state.message = "Press ENTER first";
     return;
   }
-  convertUnit("hms");
+  convertUnit(unit);
 }
 
 function convertUnit(unit) {

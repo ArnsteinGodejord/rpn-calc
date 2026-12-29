@@ -599,6 +599,7 @@ export function formatQuantity(quantity, options = {}) {
   if (!Number.isFinite(quantity.value)) return "Error";
   if (isZeroDim(quantity.dim)) return formatPlain(quantity.value);
   if (quantity.unit === "hms" && isTime1(quantity.dim)) return formatClock(quantity.value);
+  if (quantity.unit === "clock" && isTime1(quantity.dim)) return formatHourClock(quantity.value);
 
   let preferred = quantity.unit;
   if (!preferred || !UNITS[preferred] || displayPower(quantity.dim, UNITS[preferred].dim) == null) {
@@ -630,7 +631,7 @@ export function hasTrailingUnit(text) {
 }
 
 export function convertTarget(token) {
-  if (token === "hms") return "hms";
+  if (token === "hms" || token === "clock") return token;
   if (token === "'" || token === "ftin" || token === "ft-in") return "ftin";
   if (token === '"') return "in";
   const name = canonicalUnit(token);
@@ -640,14 +641,14 @@ export function convertTarget(token) {
 }
 
 export function compatible(quantityDim, unitName) {
-  if (unitName === "hms") return isTime1(quantityDim);
+  if (unitName === "hms" || unitName === "clock") return isTime1(quantityDim);
   const spec = UNITS[unitName];
   if (!spec || !quantityDim) return false;
   return displayPower(quantityDim, spec.dim) != null;
 }
 
 export function unitRejectMessage(unitName) {
-  if (unitName === "hms") return "Not a time";
+  if (unitName === "hms" || unitName === "clock") return "Not a time";
   const spec = UNITS[unitName];
   if (!spec) return "Unknown unit";
   if (sameDim(spec.dim, VOLUME)) return "Not a volume";
@@ -880,6 +881,17 @@ function formatClock(seconds) {
   const clock = `${hours}:${pad(minutes)}:${formatClockSeconds(secs)}`;
   const body = days ? `${days} d ${clock}` : clock;
   return `${negative ? "\u2212" : ""}${body}`;
+}
+
+function formatHourClock(seconds) {
+  const negative = seconds < 0;
+  let magnitude = Math.abs(seconds);
+  const hours = Math.floor((magnitude + 1e-8) / 3600);
+  magnitude -= hours * 3600;
+  const minutes = Math.floor((magnitude + 1e-8) / 60);
+  const secs = magnitude - minutes * 60;
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${negative ? "\u2212" : ""}${hours}:${pad(minutes)}:${formatClockSeconds(secs)}`;
 }
 
 function formatClockSeconds(seconds) {
