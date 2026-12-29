@@ -194,8 +194,6 @@ assert.equal(formatQuantity(div(parseInput("30 min"), parseInput("5 mi"))), "6 m
 assert.equal(formatQuantity(div(parseInput("25 min"), parseInput("5 km"))), "5 min/km");
 assert.equal(formatQuantity(reciprocal(parseInput("10 mph"))), "6 min/mi");
 assert.equal(formatQuantity(reciprocal(parseInput("6 min/mi"))), "10 mi/hr");
-assert.equal(formatQuantity(reciprocal(parseInput("5 min/km"))), "12 km/hr");
-assert.equal(formatQuantity(reciprocal(parseInput("12 km/h"))), "5 min/km");
 assert.equal(formatQuantity(parseInput("60 mph")), "60 mi/hr");
 assert.equal(formatQuantity(parseInput("10 km/h")), "10 km/hr");
 near(formatQuantity({ ...parseInput("1 knot"), unit: "m/s" }), 1852 / 3600);

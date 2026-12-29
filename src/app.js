@@ -2,8 +2,8 @@ import {
   DENOMINATIONS,
   DISPLAY_UNITS,
   add,
+  compatible,
   convertTarget,
-  unitMatches,
   div,
   exponential,
   formatQuantity,
@@ -18,8 +18,8 @@ import {
   sub,
   trig,
   unitRejectMessage,
-} from "./quantity.js?v=28";
-import { solvePolynomial } from "./polynomial.js?v=28";
+} from "./quantity.js?v=29";
+import { solvePolynomial } from "./polynomial.js?v=29";
 
 const VISIBLE_ROOTS = 3;
 
@@ -180,8 +180,6 @@ const CATEGORIES = [
   { label: "Pace", rows: [menu([
     { label: "min/mi", act: "unit:min/mi" },
     { label: "min/km", act: "unit:min/km" },
-    { label: "mph", act: "unit:mi/hr" },
-    { label: "km/h", act: "unit:km/hr" },
   ])] },
   { label: "Tools", rows: [menu([
     { label: "SWAP", act: "swap" },
@@ -1160,20 +1158,11 @@ function convertUnit(unit) {
   }
   const item = state.stack[0];
   const target = convertTarget(unit);
-  if (!target) {
-    state.message = unitRejectMessage(unit);
+  if (!target || !compatible(item.dim, target)) {
+    state.message = unitRejectMessage(target || unit);
     return;
   }
-  if (unitMatches(item.dim, target)) {
-    state.stack[0] = { ...item, unit: target };
-    return;
-  }
-  const flipped = reciprocal(item);
-  if (flipped.ok && unitMatches(flipped.dim, target)) {
-    state.stack[0] = { value: flipped.value, imag: flipped.imag || 0, dim: flipped.dim, unit: target };
-    return;
-  }
-  state.message = unitRejectMessage(target);
+  state.stack[0] = { ...item, unit: target };
 }
 
 function appendMark(mark) {
