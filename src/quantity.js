@@ -640,6 +640,12 @@ export function convertTarget(token) {
   return name && UNITS[name] ? name : null;
 }
 
+export function unitMatches(quantityDim, unitName) {
+  if (unitName === "hms" || unitName === "clock") return isTime1(quantityDim);
+  const spec = UNITS[unitName];
+  return !!spec && sameDim(quantityDim, spec.dim);
+}
+
 export function compatible(quantityDim, unitName) {
   if (unitName === "hms" || unitName === "clock") return isTime1(quantityDim);
   const spec = UNITS[unitName];
